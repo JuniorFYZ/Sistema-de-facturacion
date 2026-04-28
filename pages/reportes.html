@@ -9,11 +9,11 @@
 
   <body>
     <nav class="main-nav">
-      <a href="../index.html" class="nav-link">Nueva Factura</a>
-      <a href="registro.html" class="nav-link">Registro</a>
-      <a href="catalogo.html" class="nav-link">Catálogo</a>
-      <a href="reportes.html" class="nav-link active">Reportes</a>
-      <a href="configuracion.html" class="nav-link">Configuración</a>
+      <a href="../index.html" class="nav-link">🧾 Nueva Factura</a>
+      <a href="registro.html" class="nav-link">📋 Registro</a>
+      <a href="catalogo.html" class="nav-link">🔬 Catálogo</a>
+      <a href="reportes.html" class="nav-link active">📊 Reportes</a>
+      <a href="configuracion.html" class="nav-link">⚙️ Configuración</a>
     </nav>
 
     <div class="container">
@@ -24,10 +24,12 @@
 
       <main>
         <!-- Inner Navigation -->
-        <nav class="inner-nav no-print" style="display:flex; gap:10px; margin-bottom:20px; background:#f8f9fa; padding:10px; border-radius:8px; overflow-x:auto;">
-          <a href="#sec-ingresos" style="color:#2c3e50; text-decoration:none; font-weight:bold; padding:5px 10px; background:#e9ecef; border-radius:4px;">📊 Ingresos</a>
-          <a href="#sec-abonos" style="color:#2980b9; text-decoration:none; font-weight:bold; padding:5px 10px; background:#ebf5fb; border-radius:4px;">💵 Abonos</a>
-          <a href="#sec-gastos" style="color:#e74c3c; text-decoration:none; font-weight:bold; padding:5px 10px; background:#fdedec; border-radius:4px;">💸 Gastos</a>
+        <nav class="inner-nav no-print" style="display:flex; gap:10px; margin-bottom:24px; background:#f8f9fa; padding:12px 15px; border-radius:8px; overflow-x:auto; align-items:center; border:1px solid #e0e0e0;">
+          <a href="#sec-ingresos" class="inner-nav-tab tab-ingresos">📊 Ingresos</a>
+          <a href="#sec-abonos"   class="inner-nav-tab tab-abonos"  >💵 Abonos</a>
+          <a href="#sec-gastos"   class="inner-nav-tab tab-gastos"  >💸 Gastos</a>
+          <a href="#balanceBox"   class="inner-nav-tab" style="border-left:3px solid #27ae60;">⚖️ Balance</a>
+          <a href="#sec-caja"     class="inner-nav-tab" style="border-left:3px solid #8e44ad;">🏦 Caja</a>
         </nav>
 
         <div class="reportes-section" id="sec-ingresos">
@@ -222,6 +224,25 @@
             </div>
           </div>
 
+          <!-- Filtro independiente de abonos -->
+          <div class="form-card no-print">
+            <h3 class="form-card-title">📅 Filtrar Abonos por Fecha</h3>
+            <div class="form-row">
+              <div class="input-group" style="flex:1">
+                <label for="abonoFechaDesde">Desde:</label>
+                <input type="date" id="abonoFechaDesde" />
+              </div>
+              <div class="input-group" style="flex:1">
+                <label for="abonoFechaHasta">Hasta:</label>
+                <input type="date" id="abonoFechaHasta" />
+              </div>
+            </div>
+            <div class="form-actions">
+              <button id="filtrarAbonosBtn" class="btn-primary">Filtrar Abonos</button>
+              <button id="limpiarAbonosBtn" class="btn-secondary">Limpiar</button>
+            </div>
+          </div>
+
           <!-- Abonos table stats -->
           <div class="registro-stats">
             <span id="abonosStats"></span>
@@ -387,13 +408,13 @@
         <!-- ===== BALANCE NETO ===== -->
         <div class="balance-box" id="balanceBox">
           <div class="balance-row">
-            <span>💰 Ingresos del Período (En Caja)</span>
+            <span>💳 Pagos al Contado del Período <span style="font-size:0.8em;color:#888;">(facturas sin abonos)</span></span>
             <span id="balanceIngresos" style="color: #27ae60; font-weight: bold"
               >RD$ 0</span
             >
           </div>
           <div class="balance-row">
-            <span>💵 Abonos Recibidos en el Período</span>
+            <span>💵 Cobros vía Abonos del Período <span style="font-size:0.8em;color:#888;">(incl. pago inicial)</span></span>
             <span id="balanceAbonos" style="color: #2980b9; font-weight: bold"
               >RD$ 0</span
             >
@@ -407,6 +428,76 @@
           <div class="balance-row balance-total">
             <span>📊 Balance Neto Físico (En Caja Fuerte)</span>
             <span id="balanceNeto">RD$ 0</span>
+          </div>
+        </div>
+
+        <!-- ===== SECCIÓN DE CAJA DIARIA ===== -->
+        <div class="caja-section" id="sec-caja">
+          <h2 class="section-divider">🏦 Control de Caja Diaria</h2>
+
+          <!-- Estado actual del día -->
+          <div id="cajaHoyStatus"></div>
+
+          <!-- Formulario de Apertura (visible cuando NO hay apertura hoy) -->
+          <div class="form-card no-print" id="cajaAperturaForm">
+            <h3 class="form-card-title">🌅 Registro de Apertura de Caja</h3>
+            <p class="form-card-desc" id="cajaAperturaDesc">Ingrese con cuánto dinero abre la caja hoy. El sistema precarga el cierre del día anterior.</p>
+            <div class="form-row">
+              <div class="input-group" style="flex:1">
+                <label for="cajaAperturaFecha">Fecha:</label>
+                <input type="date" id="cajaAperturaFecha" />
+              </div>
+              <div class="input-group" style="flex:1">
+                <label for="cajaAperturaMonto">Monto de Apertura (RD$):</label>
+                <input type="number" id="cajaAperturaMonto" placeholder="0" min="0" step="1" />
+              </div>
+              <div class="input-group" style="flex:2">
+                <label for="cajaAperturaNotas">Notas (opcional):</label>
+                <input type="text" id="cajaAperturaNotas" placeholder="Ej: Martes, apertura normal" />
+              </div>
+            </div>
+            <div class="form-actions">
+              <button id="registrarAperturaBtn" class="btn-primary">✅ Registrar Apertura</button>
+            </div>
+          </div>
+
+          <!-- Formulario de Cierre (visible cuando hay apertura pero no cierre) -->
+          <div class="form-card no-print" id="cajaCierreForm" style="display:none;">
+            <h3 class="form-card-title">🌙 Cierre de Caja del Día</h3>
+            <div id="cajaCierreResumen" style="margin-bottom:18px;"></div>
+            <div class="form-row">
+              <div class="input-group" style="flex:1">
+                <label for="cajaCierreMonto">💰 Monto Real en Caja (RD$):</label>
+                <input type="number" id="cajaCierreMonto" placeholder="Ingrese el efectivo real en caja" min="0" step="1" />
+              </div>
+              <div class="input-group" style="flex:2">
+                <label for="cajaCierreNotas">Notas del Cierre:</label>
+                <input type="text" id="cajaCierreNotas" placeholder="Ej: Todo cuadró, sin novedades" />
+              </div>
+            </div>
+            <div class="form-actions">
+              <button id="registrarCierreBtn" class="btn-success">🔒 Registrar Cierre del Día</button>
+            </div>
+          </div>
+
+          <!-- Historial de Caja -->
+          <div class="registro-stats"><span id="cajaStats"></span></div>
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>FECHA</th>
+                  <th>APERTURA</th>
+                  <th>+ INGRESOS</th>
+                  <th>− GASTOS</th>
+                  <th>ESPERADO</th>
+                  <th>CIERRE REAL</th>
+                  <th>DIFERENCIA</th>
+                  <th class="no-print">ACCIÓN</th>
+                </tr>
+              </thead>
+              <tbody id="cajaTableBody"></tbody>
+            </table>
           </div>
         </div>
       </main>

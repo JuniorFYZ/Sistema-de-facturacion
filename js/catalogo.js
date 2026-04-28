@@ -273,27 +273,36 @@ function renderCatalogo(filtro) {
         const precio = catalogo[nombre];
         const tr = document.createElement('tr');
 
-        // Safe insertion using textContent to prevent XSS
+        // Number column
         const tdNo = document.createElement('td');
         tdNo.textContent = index + 1;
+        tdNo.style.cssText = "color:#888; font-size:0.9em;";
 
+        // Name column (bold)
         const tdNombre = document.createElement('td');
-        tdNombre.textContent = nombre;
+        const strongNombre = document.createElement('strong');
+        strongNombre.textContent = nombre;
+        strongNombre.style.cssText = "color:#111; font-size:1.05em;";
+        tdNombre.appendChild(strongNombre);
 
+        // Price column
         const tdPrecio = document.createElement('td');
         tdPrecio.textContent = `RD$ ${precio.toLocaleString('es-DO')}`;
+        tdPrecio.style.cssText = "font-weight:600; color:#2c3e50;";
 
+        // Actions column
         const tdAcciones = document.createElement('td');
         tdAcciones.className = 'action-buttons';
+        tdAcciones.style.cssText = "display:flex; gap:4px; align-items:center; white-space:nowrap;";
 
         const btnEditar = document.createElement('button');
         btnEditar.className = 'btn-action btn-editar';
-        btnEditar.textContent = 'Editar';
+        btnEditar.textContent = '✏️ Editar';
         btnEditar.onclick = () => editarAnalisis(nombre);
 
         const btnEliminar = document.createElement('button');
         btnEliminar.className = 'btn-action btn-eliminar';
-        btnEliminar.textContent = 'Eliminar';
+        btnEliminar.textContent = '🗑️ Eliminar';
         btnEliminar.onclick = () => eliminarAnalisis(nombre);
 
         tdAcciones.appendChild(btnEditar);

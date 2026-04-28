@@ -31,11 +31,12 @@ function initReportes() {
     document.getElementById('gastoFecha').value = today;
     document.getElementById('gastoFechaDesde').value = today;
     document.getElementById('gastoFechaHasta').value = today;
+    document.getElementById('abonoFechaDesde').value = today;
+    document.getElementById('abonoFechaHasta').value = today;
 
     // Income filter listeners
     document.getElementById('filtrarBtn').addEventListener('click', () => {
         filtrarPorFechas();
-        filtrarAbonosPorFechas();
         actualizarBalance();
     });
     document.getElementById('limpiarFiltroBtn').addEventListener('click', () => {
@@ -45,12 +46,23 @@ function initReportes() {
         document.getElementById('soloPendientes').checked = false;
         mostrarFacturasHoy();
         mostrarGastosHoy();
-        mostrarAbonosHoy();
         actualizarBalance();
     });
     document.getElementById('soloPendientes').addEventListener('change', () => {
         filtrarPorFechas();
-        filtrarAbonosPorFechas();
+        actualizarBalance();
+    });
+
+    // Abonos independent filter listeners
+    document.getElementById('filtrarAbonosBtn').addEventListener('click', () => {
+        filtrarAbonosPorFechasIndependiente();
+        actualizarBalance();
+    });
+    document.getElementById('limpiarAbonosBtn').addEventListener('click', () => {
+        const today = getLocalDateString();
+        document.getElementById('abonoFechaDesde').value = today;
+        document.getElementById('abonoFechaHasta').value = today;
+        mostrarAbonosHoy();
         actualizarBalance();
     });
     document.getElementById('imprimirReporteBtn').addEventListener('click', () => window.print());
@@ -86,6 +98,8 @@ function initReportes() {
     }
 
     actualizarBalance();
+    cargarCaja();
+    initCaja();
 }
 
 // ===== INVOICE FUNCTIONS (existing) =====
@@ -231,13 +245,13 @@ function renderReporte(facturas, titulo) {
         const pendienteStr = formatPendiente(factura.pendiente);
         const enCaja = (factura.total || 0) - (factura.pendiente || 0);
         tr.innerHTML = `
-            <td>${index + 1}</td>
-            <td>${factura.numero}</td>
-            <td>${formatFecha(factura.fecha)}</td>
-            <td>${factura.paciente || 'Sin nombre'}</td>
-            <td>RD$ ${(factura.total || 0).toLocaleString('es-DO')}</td>
+            <td style="color:#888; font-size:0.9em;">${index + 1}</td>
+            <td><strong style="color:#2c3e50; font-size:1.05em;">${factura.numero}</strong></td>
+            <td style="color:#666; font-size:0.9em;">${formatFecha(factura.fecha)}</td>
+            <td><strong style="color:#111; font-size:1.05em;">${factura.paciente || 'Sin nombre'}</strong></td>
+            <td style="font-weight:600;">RD$ ${(factura.total || 0).toLocaleString('es-DO')}</td>
             <td style="color:#28a745;font-weight:bold;">RD$ ${enCaja.toLocaleString('es-DO')}</td>
-            <td>${pendienteStr}</td>
+            <td style="font-weight:600;">${pendienteStr}</td>
         `;
         tbody.appendChild(tr);
     });
@@ -410,14 +424,14 @@ function renderGastos(gastos, titulo) {
     sorted.forEach((gasto, index) => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
-            <td>${index + 1}</td>
-            <td>${formatFecha(gasto.fecha)}</td>
-            <td>${gasto.descripcion}</td>
-            <td>${gasto.categoria}</td>
+            <td style="color:#888; font-size:0.9em;">${index + 1}</td>
+            <td style="color:#666; font-size:0.9em;">${formatFecha(gasto.fecha)}</td>
+            <td><strong style="color:#111; font-size:1.05em;">${gasto.descripcion}</strong></td>
+            <td style="color:#555;">${gasto.categoria}</td>
             <td style="color:#e74c3c;font-weight:bold;">RD$ ${(gasto.monto || 0).toLocaleString('es-DO')}</td>
-            <td class="no-print" style="white-space:nowrap;">
-                <button onclick="abrirEditModalGasto(${gasto.id})" style="padding:3px 10px;font-size:0.8rem;cursor:pointer;background:#555;color:#fff;border:none;border-radius:4px;margin-right:4px;">✏️ Editar</button>
-                <button class="btn-eliminar-gasto" onclick="eliminarGasto(${gasto.id})" style="padding:3px 10px;font-size:0.8rem;cursor:pointer;background:#a93226;color:#fff;border:none;border-radius:4px;">🗑️ Eliminar</button>
+            <td class="action-buttons" style="display:flex; gap:4px; align-items:center; white-space:nowrap;">
+                <button onclick="abrirEditModalGasto(${gasto.id})" class="btn-action btn-editar" title="Editar">✏️ Editar</button>
+                <button class="btn-action btn-eliminar btn-eliminar-gasto" onclick="eliminarGasto(${gasto.id})" title="Eliminar">🗑️ Eliminar</button>
             </td>
         `;
         tbody.appendChild(tr);
@@ -476,11 +490,22 @@ function mostrarAbonosHoy() {
 }
 
 function filtrarAbonosPorFechas() {
+    // Kept for backward compatibility — uses ingresos dates if called directly
     const desde = document.getElementById('fechaDesde').value;
     const hasta = document.getElementById('fechaHasta').value;
-
     if (!desde || !hasta) return;
+    const filtrados = allAbonos.filter(a => a.fecha >= desde && a.fecha <= hasta);
+    renderAbonosReporte(filtrados, `Abonos del ${desde} al ${hasta}`);
+}
 
+// NEW: filtro independiente con los inputs propios de la sección de abonos
+function filtrarAbonosPorFechasIndependiente() {
+    const desde = document.getElementById('abonoFechaDesde').value;
+    const hasta = document.getElementById('abonoFechaHasta').value;
+    if (!desde || !hasta) {
+        showToast('Seleccione ambas fechas para filtrar abonos', 'warning');
+        return;
+    }
     const filtrados = allAbonos.filter(a => a.fecha >= desde && a.fecha <= hasta);
     renderAbonosReporte(filtrados, `Abonos del ${desde} al ${hasta}`);
 }
@@ -516,15 +541,15 @@ function renderAbonosReporte(abonos, titulo) {
         const allAbonosIdx = allAbonos.indexOf(abono);
         const tr = document.createElement('tr');
         tr.innerHTML = `
-            <td>${index + 1}</td>
-            <td>${formatFecha(abono.fecha)}</td>
-            <td>${abono.facturaNumero}</td>
-            <td>${abono.paciente}</td>
+            <td style="color:#888; font-size:0.9em;">${index + 1}</td>
+            <td style="color:#666; font-size:0.9em;">${formatFecha(abono.fecha)}</td>
+            <td><strong style="color:#2c3e50; font-size:1.05em;">${abono.facturaNumero}</strong></td>
+            <td><strong style="color:#111; font-size:1.05em;">${abono.paciente}</strong></td>
             <td style="color:#2980b9;font-weight:bold;">RD$ ${abono.monto.toLocaleString('es-DO')}</td>
-            <td>${abono.nota || '—'}</td>
-            <td class="no-print" style="white-space:nowrap;">
-                <button class="btn-edit-abono-r" style="padding:3px 10px;font-size:0.8rem;cursor:pointer;background:#555;color:#fff;border:none;border-radius:4px;margin-right:4px;">✏️ Editar</button>
-                <button class="btn-del-abono-r" style="padding:3px 10px;font-size:0.8rem;cursor:pointer;background:#a93226;color:#fff;border:none;border-radius:4px;">🗑️ Eliminar</button>
+            <td style="color:#555;">${abono.nota || '—'}</td>
+            <td class="action-buttons" style="display:flex; gap:4px; align-items:center; white-space:nowrap;">
+                <button class="btn-action btn-editar btn-edit-abono-r" title="Editar">✏️ Editar</button>
+                <button class="btn-action btn-eliminar btn-del-abono-r" title="Eliminar">🗑️ Eliminar</button>
             </td>
         `;
         tr.querySelector('.btn-edit-abono-r').addEventListener('click', () => abrirEditModalAbono(allAbonosIdx));
@@ -536,11 +561,17 @@ function renderAbonosReporte(abonos, titulo) {
 // ===== BALANCE =====
 
 function actualizarBalance() {
-    const enCajaIngresos = listaReporteActual.reduce((sum, f) => sum + ((f.total || 0) - (f.pendiente || 0)), 0);
+    // INGRESOS: solo facturas que NO tienen abonos registrados
+    // (las que sí tienen abonos son contadas via allAbonos para evitar double-counting)
+    const enCajaIngresos = listaReporteActual
+        .filter(f => !f.abonos || f.abonos.length === 0)
+        .reduce((sum, f) => sum + (f.pagado || 0), 0);
+
+    // ABONOS: todos los registros de abonos del período (incluye 'Pago inicial' migrado)
+    // Estos YA representan el dinero real de facturas con abonos
     const totalAbonos = listaAbonosActual.reduce((sum, a) => sum + a.monto, 0);
     const totalGastos = listaGastosActual.reduce((sum, g) => sum + (g.monto || 0), 0);
     
-    // El balance neto refleja el dinero en efectivo que debería haber en caja física
     const neto = enCajaIngresos + totalAbonos - totalGastos;
 
     document.getElementById('balanceIngresos').textContent = `RD$ ${enCajaIngresos.toLocaleString('es-DO')}`;
@@ -714,3 +745,290 @@ function abrirEditModalGasto(gastoId) {
 }
 
 document.addEventListener('DOMContentLoaded', initReportes);
+
+
+// ===== CAJA DIARIA =====
+
+let allCaja = [];
+
+function cargarCaja() {
+    allCaja = JSON.parse(localStorage.getItem('registroCaja') || '[]');
+}
+
+function getCajaHoy() {
+    return allCaja.find(c => c.fecha === getLocalDateString()) || null;
+}
+
+function getUltimoCierre() {
+    const cerrados = allCaja
+        .filter(c => c.cierre !== null && c.cierre !== undefined)
+        .sort((a, b) => b.fecha.localeCompare(a.fecha));
+    return cerrados.length > 0 ? { monto: cerrados[0].cierre, fecha: cerrados[0].fecha } : null;
+}
+
+// Obtiene TODO el dinero cobrado en una fecha específica, sin double-counting:
+// - Si la factura tiene abonos[]: suma los abonos con esa fecha (incluye 'Pago inicial')
+// - Si NO tiene abonos[]: suma su pagado en la fecha de creación
+function getCobrosPorFecha(fecha) {
+    let total = 0;
+    allFacturas.forEach(f => {
+        if (f.abonos && f.abonos.length > 0) {
+            f.abonos.forEach(a => {
+                if (a.fecha === fecha) total += (a.monto || 0);
+            });
+        } else {
+            if (f.fecha === fecha) total += (f.pagado || 0);
+        }
+    });
+    return total;
+}
+
+function getGastosDelDia(fecha) {
+    return allGastos
+        .filter(g => g.fecha === fecha)
+        .reduce((sum, g) => sum + (g.monto || 0), 0);
+}
+
+function initCaja() {
+    const today = getLocalDateString();
+    const aperturaFechaEl = document.getElementById('cajaAperturaFecha');
+    if (aperturaFechaEl) {
+        aperturaFechaEl.value = today;
+        aperturaFechaEl.max = today;
+    }
+
+    // Pre-llenar apertura con el ultimo cierre
+    const ultimoCierre = getUltimoCierre();
+    if (ultimoCierre) {
+        const el = document.getElementById('cajaAperturaMonto');
+        if (el) el.value = ultimoCierre.monto;
+        const desc = document.getElementById('cajaAperturaDesc');
+        if (desc) desc.textContent =
+            `Cierre del ${formatFecha(ultimoCierre.fecha)}: RD$ ${ultimoCierre.monto.toLocaleString('es-DO')}. ¿Con cuánto abre la caja hoy?`;
+    }
+
+    const btnApertura = document.getElementById('registrarAperturaBtn');
+    if (btnApertura) btnApertura.addEventListener('click', registrarApertura);
+    const btnCierre = document.getElementById('registrarCierreBtn');
+    if (btnCierre) btnCierre.addEventListener('click', registrarCierre);
+
+    actualizarCajaUI();
+    renderCaja();
+}
+
+function actualizarCajaUI() {
+    const cajaHoy = getCajaHoy();
+    const today = getLocalDateString();
+    const aperturaForm = document.getElementById('cajaAperturaForm');
+    const cierreForm   = document.getElementById('cajaCierreForm');
+    const statusDiv    = document.getElementById('cajaHoyStatus');
+    if (!aperturaForm || !cierreForm || !statusDiv) return;
+
+    const gastos = getGastosDelDia(today);
+
+    if (!cajaHoy) {
+        aperturaForm.style.display = 'block';
+        cierreForm.style.display = 'none';
+        const uc = getUltimoCierre();
+        statusDiv.innerHTML = `
+            <div style="background:#fff3cd;border-left:4px solid #ffc107;padding:14px 18px;border-radius:6px;margin-bottom:20px;">
+                <strong>⚠️ Caja no abierta hoy</strong>
+                ${uc ? `<br><span style="font-size:0.88em;color:#666;">Último cierre registrado (${formatFecha(uc.fecha)}): <strong>RD$ ${uc.monto.toLocaleString('es-DO')}</strong></span>` : '<br><span style="font-size:0.88em;color:#999;">No hay cierres previos registrados.</span>'}
+            </div>`;
+
+    } else if (cajaHoy.cierre === null || cajaHoy.cierre === undefined) {
+        const cobros = getCobrosPorFecha(today);
+        const cierreEsperado = cajaHoy.apertura + cobros - gastos;
+        aperturaForm.style.display = 'none';
+        cierreForm.style.display = 'block';
+
+        document.getElementById('cajaCierreResumen').innerHTML = `
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:8px;">
+                <div class="caja-mini-card" style="border-top:3px solid #2980b9;">
+                    <div class="caja-mini-label">Apertura</div>
+                    <div class="caja-mini-val" style="color:#2980b9;">RD$ ${cajaHoy.apertura.toLocaleString('es-DO')}</div>
+                </div>
+                <div class="caja-mini-card" style="border-top:3px solid #27ae60;">
+                    <div class="caja-mini-label">+ Cobros del Día</div>
+                    <div class="caja-mini-val" style="color:#27ae60;">RD$ ${cobros.toLocaleString('es-DO')}</div>
+                </div>
+                <div class="caja-mini-card" style="border-top:3px solid #e74c3c;">
+                    <div class="caja-mini-label">− Gastos del Día</div>
+                    <div class="caja-mini-val" style="color:#e74c3c;">RD$ ${gastos.toLocaleString('es-DO')}</div>
+                </div>
+                <div class="caja-mini-card" style="border-top:3px solid #8e44ad;border:2px solid #8e44ad;">
+                    <div class="caja-mini-label">Esperado en Caja</div>
+                    <div class="caja-mini-val" style="color:#8e44ad;font-size:1.25em;">RD$ ${cierreEsperado.toLocaleString('es-DO')}</div>
+                </div>
+            </div>`;
+
+        const cierreInput = document.getElementById('cajaCierreMonto');
+        if (cierreInput && !cierreInput.value) cierreInput.placeholder = `Esperado: ${cierreEsperado.toLocaleString('es-DO')}`;
+
+        statusDiv.innerHTML = `
+            <div style="background:#d1ecf1;border-left:4px solid #17a2b8;padding:14px 18px;border-radius:6px;margin-bottom:20px;">
+                <strong>🟢 Caja abierta hoy</strong> — Apertura: <strong>RD$ ${cajaHoy.apertura.toLocaleString('es-DO')}</strong>
+                <br><span style="font-size:0.88em;color:#555;">Cierre esperado según operaciones del día: <strong>RD$ ${cierreEsperado.toLocaleString('es-DO')}</strong></span>
+            </div>`;
+
+    } else {
+        const cobros = getCobrosPorFecha(today);
+        const cierreEsperado = cajaHoy.apertura + cobros - gastos;
+        const diff = cajaHoy.cierre - cierreEsperado;
+        const diffColor = Math.abs(diff) < 1 ? '#27ae60' : (diff > 0 ? '#2980b9' : '#e74c3c');
+        const diffText  = Math.abs(diff) < 1 ? '✅ Cuadra perfectamente'
+            : (diff > 0 ? `↑ Sobrante: RD$ ${Math.abs(diff).toFixed(0)}` : `↓ Faltante: RD$ ${Math.abs(diff).toFixed(0)}`);
+        aperturaForm.style.display = 'none';
+        cierreForm.style.display   = 'none';
+        statusDiv.innerHTML = `
+            <div style="background:#d4edda;border-left:4px solid #28a745;padding:14px 18px;border-radius:6px;margin-bottom:20px;">
+                <strong>🔒 Caja cerrada hoy</strong> — Cierre real: <strong>RD$ ${cajaHoy.cierre.toLocaleString('es-DO')}</strong>
+                <br><span style="font-size:0.88em;color:${diffColor};font-weight:600;">${diffText}</span>
+                ${cajaHoy.notas ? `<br><span style="font-size:0.85em;color:#555;">${cajaHoy.notas}</span>` : ''}
+            </div>`;
+    }
+}
+
+function registrarApertura() {
+    const fecha  = document.getElementById('cajaAperturaFecha').value;
+    const monto  = parseFloat(document.getElementById('cajaAperturaMonto').value);
+    const notas  = document.getElementById('cajaAperturaNotas').value.trim();
+
+    if (!fecha) { showToast('Seleccione una fecha', 'warning'); return; }
+    if (isNaN(monto) || monto < 0) { showToast('Ingrese un monto válido', 'warning'); return; }
+
+    const existeIdx = allCaja.findIndex(c => c.fecha === fecha);
+    if (existeIdx !== -1) {
+        if (!confirm(`Ya existe una apertura para el ${formatFecha(fecha)}. ¿Desea modificarla?`)) return;
+        allCaja[existeIdx].apertura = monto;
+        allCaja[existeIdx].notas    = notas;
+    } else {
+        allCaja.push({ id: Date.now(), fecha, apertura: monto, cierre: null, notas });
+    }
+
+    localStorage.setItem('registroCaja', JSON.stringify(allCaja));
+    showToast(`Apertura registrada: RD$ ${monto.toLocaleString('es-DO')}`);
+    actualizarCajaUI();
+    renderCaja();
+}
+
+function registrarCierre() {
+    const today = getLocalDateString();
+    const monto = parseFloat(document.getElementById('cajaCierreMonto').value);
+    const notas = document.getElementById('cajaCierreNotas').value.trim();
+
+    if (isNaN(monto) || monto < 0) { showToast('Ingrese el monto real en caja', 'warning'); return; }
+
+    const idx = allCaja.findIndex(c => c.fecha === today);
+    if (idx === -1) { showToast('No hay apertura registrada para hoy', 'error'); return; }
+
+    const esperado = allCaja[idx].apertura + getCobrosPorFecha(today) - getGastosDelDia(today);
+    const diff = monto - esperado;
+    const diffStr = Math.abs(diff) < 1 ? 'Sin diferencia' : (diff > 0 ? `Sobrante: RD$ ${diff.toFixed(0)}` : `Faltante: RD$ ${Math.abs(diff).toFixed(0)}`);
+
+    if (!confirm(`¿Confirmar cierre de caja?\n\nCierre real: RD$ ${monto.toLocaleString('es-DO')}\nEsperado: RD$ ${esperado.toLocaleString('es-DO')}\n${diffStr}`)) return;
+
+    allCaja[idx].cierre = monto;
+    allCaja[idx].notas = (notas ? notas + (allCaja[idx].notas ? ' | ' + allCaja[idx].notas : '') : allCaja[idx].notas);
+    allCaja[idx].fechaCierre = new Date().toISOString();
+
+    localStorage.setItem('registroCaja', JSON.stringify(allCaja));
+    showToast(`Caja cerrada. Cierre: RD$ ${monto.toLocaleString('es-DO')}`);
+    actualizarCajaUI();
+    renderCaja();
+}
+
+function renderCaja() {
+    const tbody = document.getElementById('cajaTableBody');
+    if (!tbody) return;
+    tbody.innerHTML = '';
+
+    const sorted = [...allCaja].sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 60);
+
+    document.getElementById('cajaStats').textContent =
+        sorted.length === 0 ? 'Sin registros de caja' :
+        `${sorted.length} día${sorted.length !== 1 ? 's' : ''} registrado${sorted.length !== 1 ? 's' : ''}`;
+
+    if (sorted.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#999;padding:30px;">No hay registros de caja aún. Registre la apertura de hoy arriba.</td></tr>';
+        return;
+    }
+
+    sorted.forEach(c => {
+        const cobros  = getCobrosPorFecha(c.fecha);
+        const gastos  = getGastosDelDia(c.fecha);
+        const esperado = c.apertura + cobros - gastos;
+
+        let cierreHtml  = '<span style="color:#aaa;">Pendiente</span>';
+        let diffHtml    = '<span style="color:#aaa;">—</span>';
+        let rowStyle    = '';
+
+        if (c.cierre !== null && c.cierre !== undefined) {
+            const diff = c.cierre - esperado;
+            const diffColor = Math.abs(diff) < 1 ? '#27ae60' : (diff > 0 ? '#2980b9' : '#e74c3c');
+            const diffStr   = Math.abs(diff) < 1 ? '✅ Cuadra'
+                : (diff > 0 ? `+RD$ ${Math.abs(diff).toFixed(0)}` : `-RD$ ${Math.abs(diff).toFixed(0)}`);
+            cierreHtml = `<strong>RD$ ${c.cierre.toLocaleString('es-DO')}</strong>`;
+            diffHtml   = `<span style="color:${diffColor};font-weight:600;">${diffStr}</span>`;
+        } else {
+            rowStyle = 'background:#fffde7;';
+        }
+
+        const tr = document.createElement('tr');
+        tr.style.cssText = rowStyle;
+        tr.innerHTML = `
+            <td><strong style="color:#444;">${formatFecha(c.fecha)}</strong>${c.notas ? `<br><span style="font-size:0.8em;color:#888;font-weight:500;">${c.notas}</span>` : ''}</td>
+            <td style="color:#2980b9;font-weight:600;">RD$ ${c.apertura.toLocaleString('es-DO')}</td>
+            <td style="color:#27ae60;font-weight:600;">RD$ ${cobros.toLocaleString('es-DO')}</td>
+            <td style="color:#e74c3c;font-weight:600;">RD$ ${gastos.toLocaleString('es-DO')}</td>
+            <td style="font-weight:600;">RD$ ${esperado.toLocaleString('es-DO')}</td>
+            <td>${cierreHtml}</td>
+            <td>${diffHtml}</td>
+            <td class="action-buttons" style="display:flex; gap:4px; align-items:center; white-space:nowrap;">
+                <button onclick="editarRegistroCaja('${c.fecha}')" class="btn-action btn-editar" title="Editar">✏️ Editar</button>
+                <button onclick="eliminarRegistroCaja('${c.fecha}')" class="btn-action btn-eliminar" title="Eliminar">🗑️ Eliminar</button>
+            </td>`;
+        tbody.appendChild(tr);
+    });
+}
+
+function editarRegistroCaja(fecha) {
+    const registro = allCaja.find(c => c.fecha === fecha);
+    if (!registro) return;
+
+    const campos = [
+        { key: 'apertura', label: 'Apertura', val: registro.apertura },
+        { key: 'cierre',   label: 'Cierre real (dejar vacío si aún no cerró)', val: registro.cierre ?? '' }
+    ];
+
+    for (const campo of campos) {
+        const input = prompt(`${formatFecha(fecha)} — ${campo.label}:`, campo.val);
+        if (input === null) return; // cancelled
+        const parsed = parseFloat(input);
+        if (campo.key === 'cierre' && input.trim() === '') {
+            registro.cierre = null;
+        } else if (!isNaN(parsed) && parsed >= 0) {
+            registro[campo.key] = parsed;
+        } else {
+            showToast('Valor inválido en ' + campo.label, 'warning');
+            return;
+        }
+    }
+
+    const notasInput = prompt(`Notas (opcional):`, registro.notas || '');
+    if (notasInput !== null) registro.notas = notasInput.trim();
+
+    localStorage.setItem('registroCaja', JSON.stringify(allCaja));
+    showToast('Registro de caja actualizado');
+    actualizarCajaUI();
+    renderCaja();
+}
+
+function eliminarRegistroCaja(fecha) {
+    if (!confirm(`¿Eliminar el registro de caja del ${formatFecha(fecha)}? Esta acción no se puede deshacer.`)) return;
+    allCaja = allCaja.filter(c => c.fecha !== fecha);
+    localStorage.setItem('registroCaja', JSON.stringify(allCaja));
+    showToast('Registro eliminado', 'warning');
+    actualizarCajaUI();
+    renderCaja();
+}

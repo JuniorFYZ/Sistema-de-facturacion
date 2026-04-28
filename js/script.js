@@ -311,7 +311,10 @@ function init() {
             const total = getEffectiveTotal();
             const pagado = parseFloat(montoPagadoInput.value) || 0;
             abonosSection.style.display = (editingId && total > pagado) ? 'block' : 'none';
-            if (abonosSection.style.display === 'block') renderAbonos(editingAbonos);
+            if (abonosSection.style.display === 'block') {
+                renderAbonos(editingAbonos);
+                actualizarInfoAbonos();
+            }
         }
     });
 
@@ -757,6 +760,7 @@ function cargarFacturaParaEditar() {
     if (abonosSection && factura.pendiente > 0) {
         abonosSection.style.display = 'block';
         renderAbonos(editingAbonos);
+        actualizarInfoAbonos();
     }
 
     if (params.get('imprimir') === '1') {
@@ -788,9 +792,16 @@ function registrarAbono() {
 
     if (!facturas[idx].abonos) facturas[idx].abonos = [];
 
-    // Migrate initial payment to localStorage if it's the first time applying an abono
-    if (editingAbonos.length > 0 && facturas[idx].abonos.length === 0) {
-        facturas[idx].abonos = [...editingAbonos];
+    // MIGRAR PAGO INICIAL: si la factura tiene pagado > 0 pero ningún abono
+    // registrado aún, convertir ese pagado en el primer registro de abono.
+    // Esto evita que el nuevo abono "reemplace" el pago inicial ya cobrado.
+    if (facturas[idx].abonos.length === 0 && (facturas[idx].pagado || 0) > 0) {
+        facturas[idx].abonos.push({
+            fecha: facturas[idx].fecha || getLocalDateString(),
+            monto: facturas[idx].pagado,
+            nota: 'Pago inicial'
+        });
+        editingAbonos = [...facturas[idx].abonos];
     }
 
     if (editingAbonoIndex !== null) {
@@ -816,6 +827,7 @@ function registrarAbono() {
     montoPagadoInput.value = totalPagado;
     calcularPendiente();
     renderAbonos(editingAbonos);
+    actualizarInfoAbonos();
 
     // Update the last-abono receipt button with the latest abono
     const lastAbono = editingAbonos[editingAbonos.length - 1];
@@ -824,6 +836,23 @@ function registrarAbono() {
         btnRecibo.style.display = 'inline-block';
         btnRecibo.dataset.ultimoAbono = JSON.stringify(lastAbono);
     }
+}
+
+// Actualiza el banner de resumen de saldo en la sección de abonos
+function actualizarInfoAbonos() {
+    const el = document.getElementById('abonoResumen');
+    if (!el) return;
+    const total = getEffectiveTotal();
+    const totalAbonado = editingAbonos.reduce((s, a) => s + a.monto, 0);
+    const pendiente = Math.max(0, total - totalAbonado);
+    el.style.display = 'flex';
+    const pendienteClass = pendiente > 0 ? 'pendiente-val' : 'pagado-val';
+    const pendienteIcon = pendiente > 0 ? '⏳' : '✅';
+    el.innerHTML = `
+        <span>💳 <strong>Total Factura:</strong> RD$ ${total.toLocaleString('es-DO')}</span>
+        <span>✔️ <strong>Total Abonado:</strong> RD$ ${totalAbonado.toLocaleString('es-DO')}</span>
+        <span>${pendienteIcon} <strong>Saldo Pendiente:</strong> <span class="${pendienteClass}">RD$ ${pendiente.toLocaleString('es-DO')}</span></span>
+    `;
 }
 
 
@@ -927,6 +956,7 @@ function eliminarAbono(index) {
     montoPagadoInput.value = totalPagado || '';
     calcularPendiente();
     renderAbonos(editingAbonos);
+    actualizarInfoAbonos();
     showToast('Abono eliminado.', 'warning');
 
     if (editingAbonoIndex === index) cancelEditAbono();

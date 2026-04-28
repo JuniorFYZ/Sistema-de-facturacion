@@ -132,54 +132,56 @@ function renderFacturas(facturas) {
         const fechaDisplay = formatFecha(factura.fecha);
         const pendienteStr = formatPendiente(factura.pendiente);
 
+        // Payment status badge
+        const estadoPago = (factura.pendiente || 0) > 0
+            ? '<span class="badge-pendiente">⏳ PENDIENTE</span>'
+            : '<span class="badge-pagado">✅ PAGADO</span>';
+
+        // Delivery select
         const entregaVal = entregas[factura.id]; // true | false | undefined
-        const chkEntregado    = entregaVal === true  ? 'checked' : '';
-        const chkNoEntregado  = entregaVal === false ? 'checked' : '';
+        let selectedEntrega = 'sin';
+        if (entregaVal === true)  selectedEntrega = 'entregado';
+        if (entregaVal === false) selectedEntrega = 'no-entregado';
+
+        const entregaOpts = `
+            <option value="sin"          ${selectedEntrega === 'sin'          ? 'selected' : ''}>— Sin marcar —</option>
+            <option value="entregado"    ${selectedEntrega === 'entregado'    ? 'selected' : ''}>✅ Entregado</option>
+            <option value="no-entregado" ${selectedEntrega === 'no-entregado' ? 'selected' : ''}>❌ No entregado</option>
+        `;
+
+        // Quick Abonar button (only for pending invoices)
+        const abonarBtn = (factura.pendiente || 0) > 0
+            ? `<button class="btn-action btn-abonar" onclick="editarFactura(${factura.id})" title="Registrar un abono a esta factura">💵 Abonar</button>`
+            : '';
 
         tr.innerHTML = `
-            <td>${start + index + 1}</td>
-            <td>${factura.numero}</td>
-            <td>${fechaDisplay}</td>
-            <td>${factura.paciente || 'Sin nombre'}</td>
-            <td>RD$ ${factura.total.toLocaleString('es-DO')}</td>
-            <td>${pendienteStr}</td>
-            <td class="delivery-checkbox">
-                <input type="checkbox" data-id="${factura.id}" data-tipo="entregado"
-                    ${chkEntregado}
-                    title="Entregado">
+            <td style="color:#888; font-size:0.9em;">${start + index + 1}</td>
+            <td><strong style="color:#2c3e50; font-size:1.05em;">${factura.numero}</strong></td>
+            <td style="color:#666; font-size:0.9em;">${fechaDisplay}</td>
+            <td><strong style="color:#111; font-size:1.05em;">${factura.paciente || 'Sin nombre'}</strong></td>
+            <td style="font-weight:600;">RD$ ${factura.total.toLocaleString('es-DO')}</td>
+            <td style="text-align:center;">${estadoPago}</td>
+            <td style="font-weight:600;">${pendienteStr}</td>
+            <td class="delivery-col">
+                <select class="delivery-select" title="Estado de entrega de resultados">
+                    ${entregaOpts}
+                </select>
             </td>
-            <td class="delivery-checkbox">
-                <input type="checkbox" data-id="${factura.id}" data-tipo="no-entregado"
-                    ${chkNoEntregado}
-                    title="No Entregado">
-            </td>
-            <td class="action-buttons">
-                <button class="btn-action btn-ver" onclick="verFactura(${factura.id})" title="Ver detalle"> Ver</button>
-                <button class="btn-action btn-editar" onclick="editarFactura(${factura.id})" title="Editar factura">Editar</button>
-                <button class="btn-action btn-eliminar" onclick="eliminarFactura(${factura.id})" title="Eliminar factura">Eliminar</button>
+            <td class="action-buttons" style="display:flex; gap:4px; align-items:center; white-space:nowrap;">
+                ${abonarBtn}
+                <button class="btn-action btn-ver" onclick="verFactura(${factura.id})" title="Ver detalle">👁 Ver</button>
+                <button class="btn-action btn-editar" onclick="editarFactura(${factura.id})" title="Editar factura">✏️ Editar</button>
+                <button class="btn-action btn-eliminar" onclick="eliminarFactura(${factura.id})" title="Eliminar factura">🗑️ Eliminar</button>
             </td>
         `;
 
-        // Wire delivery checkboxes (mutually exclusive)
-        const cbEntregado   = tr.querySelector('[data-tipo="entregado"]');
-        const cbNoEntregado = tr.querySelector('[data-tipo="no-entregado"]');
-
-        cbEntregado.addEventListener('change', () => {
-            if (cbEntregado.checked) {
-                cbNoEntregado.checked = false;
-                setEntrega(factura.id, true);
-            } else {
-                setEntrega(factura.id, null);
-            }
-        });
-
-        cbNoEntregado.addEventListener('change', () => {
-            if (cbNoEntregado.checked) {
-                cbEntregado.checked = false;
-                setEntrega(factura.id, false);
-            } else {
-                setEntrega(factura.id, null);
-            }
+        // Wire delivery select
+        const selectEl = tr.querySelector('.delivery-select');
+        selectEl.addEventListener('change', () => {
+            const val = selectEl.value;
+            if (val === 'sin')          setEntrega(factura.id, null);
+            else if (val === 'entregado') setEntrega(factura.id, true);
+            else                          setEntrega(factura.id, false);
         });
 
         tbody.appendChild(tr);
