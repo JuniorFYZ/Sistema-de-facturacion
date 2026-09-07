@@ -99,3 +99,161 @@ function getLocalDateString(d = new Date()) {
     return `${y}-${m}-${day}`;
 }
 
+// ===== Theme Color Switcher & Customizer =====
+function aplicarTema() {
+    let config = {};
+    try {
+        config = JSON.parse(localStorage.getItem('configuracion') || '{}');
+    } catch (e) {
+        console.error('Error al parsear configuracion para aplicar tema:', e);
+    }
+
+    const tema = config.tema || 'defecto';
+    const coloresPersonalizados = config.coloresPersonalizados || {};
+
+    const presetColors = {
+        defecto: {
+            accent: '#2563eb',
+            accentHover: '#1d4ed8',
+            accentGlow: 'rgba(37, 99, 235, 0.15)',
+            primary: '#0f172a',
+            primaryHover: '#1e293b',
+            textPrimary: '#1e293b',
+            textSecondary: '#475569',
+            textMuted: '#64748b',
+            bgGradient: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
+            cardBg: 'rgba(255, 255, 255, 0.95)',
+            cardBgSolid: '#ffffff',
+            wellBg: '#f8fafc',
+            borderColor: '#cbd5e1'
+        },
+        light: {
+            accent: '#3b82f6',
+            accentHover: '#2563eb',
+            accentGlow: 'rgba(59, 130, 246, 0.15)',
+            primary: '#1e293b',
+            primaryHover: '#334155',
+            textPrimary: '#0f172a',
+            textSecondary: '#334155',
+            textMuted: '#64748b',
+            bgGradient: 'linear-gradient(135deg, #f8fafc 0%, #cbd5e1 100%)',
+            cardBg: '#ffffff',
+            cardBgSolid: '#ffffff',
+            wellBg: '#f8fafc',
+            borderColor: '#cbd5e1'
+        },
+        gray: {
+            accent: '#4b5563',
+            accentHover: '#374151',
+            accentGlow: 'rgba(75, 85, 99, 0.15)',
+            primary: '#1f2937',
+            primaryHover: '#111827',
+            textPrimary: '#111827',
+            textSecondary: '#4b5563',
+            textMuted: '#9ca3af',
+            bgGradient: 'linear-gradient(135deg, #f3f4f6 0%, #9ca3af 100%)',
+            cardBg: '#ffffff',
+            cardBgSolid: '#ffffff',
+            wellBg: '#f3f4f6',
+            borderColor: '#cbd5e1'
+        },
+        emerald: {
+            accent: '#059669',
+            accentHover: '#047857',
+            accentGlow: 'rgba(5, 150, 105, 0.15)',
+            primary: '#064e3b',
+            primaryHover: '#065f46',
+            textPrimary: '#064e3b',
+            textSecondary: '#0f766e',
+            textMuted: '#64748b',
+            bgGradient: 'linear-gradient(135deg, #ecfdf5 0%, #a7f3d0 100%)',
+            cardBg: '#ffffff',
+            cardBgSolid: '#ffffff',
+            wellBg: '#f0fdf4',
+            borderColor: '#a7f3d0'
+        },
+        purple: {
+            accent: '#7c3aed',
+            accentHover: '#6d28d9',
+            accentGlow: 'rgba(124, 58, 237, 0.15)',
+            primary: '#4c1d95',
+            primaryHover: '#5b21b6',
+            textPrimary: '#1e1b4b',
+            textSecondary: '#4338ca',
+            textMuted: '#64748b',
+            bgGradient: 'linear-gradient(135deg, #faf5ff 0%, #e9d5ff 100%)',
+            cardBg: '#ffffff',
+            cardBgSolid: '#ffffff',
+            wellBg: '#f5f3ff',
+            borderColor: '#e9d5ff'
+        },
+        dark: {
+            accent: '#3b82f6',
+            accentHover: '#60a5fa',
+            accentGlow: 'rgba(59, 130, 246, 0.25)',
+            primary: '#38bdf8',
+            primaryHover: '#0284c7',
+            textPrimary: '#f8fafc',
+            textSecondary: '#cbd5e1',
+            textMuted: '#64748b',
+            bgGradient: 'linear-gradient(135deg, #090d16 0%, #0f172a 100%)',
+            cardBg: 'rgba(15, 23, 42, 0.95)',
+            cardBgSolid: '#1e293b',
+            wellBg: '#0f172a',
+            borderColor: 'rgba(255,255,255,0.15)'
+        }
+    };
+
+    let activeColors = { ...(presetColors[tema] || presetColors.defecto) };
+
+    if (tema === 'personalizado') {
+        if (coloresPersonalizados.accent) activeColors.accent = coloresPersonalizados.accent;
+        if (coloresPersonalizados.accentHover) activeColors.accentHover = coloresPersonalizados.accentHover;
+        if (coloresPersonalizados.primary) activeColors.primary = coloresPersonalizados.primary;
+        if (coloresPersonalizados.textPrimary) activeColors.textPrimary = coloresPersonalizados.textPrimary;
+        if (coloresPersonalizados.bgGradientStart && coloresPersonalizados.bgGradientEnd) {
+            activeColors.bgGradient = `linear-gradient(135deg, ${coloresPersonalizados.bgGradientStart} 0%, ${coloresPersonalizados.bgGradientEnd} 100%)`;
+        }
+        if (coloresPersonalizados.cardBg) activeColors.cardBg = coloresPersonalizados.cardBg;
+        if (coloresPersonalizados.borderColor) activeColors.borderColor = coloresPersonalizados.borderColor;
+        activeColors.accentGlow = hexToRgba(activeColors.accent, 0.15);
+        activeColors.wellBg = hexToRgba(activeColors.primary, 0.05);
+        activeColors.cardBgSolid = activeColors.cardBg;
+    }
+
+    const root = document.documentElement;
+    root.style.setProperty('--accent-color', activeColors.accent);
+    root.style.setProperty('--accent-hover', activeColors.accentHover);
+    root.style.setProperty('--accent-glow', activeColors.accentGlow);
+    root.style.setProperty('--primary-color', activeColors.primary);
+    root.style.setProperty('--primary-hover', activeColors.primaryHover || activeColors.primary);
+    root.style.setProperty('--text-primary', activeColors.textPrimary);
+    root.style.setProperty('--text-secondary', activeColors.textSecondary || '#475569');
+    root.style.setProperty('--text-muted', activeColors.textMuted || '#64748b');
+    root.style.setProperty('--border-color', activeColors.borderColor);
+    root.style.setProperty('--card-bg', activeColors.cardBg);
+    root.style.setProperty('--card-bg-solid', activeColors.cardBgSolid);
+    root.style.setProperty('--well-bg', activeColors.wellBg);
+    root.style.setProperty('--bg-gradient', activeColors.bgGradient);
+}
+
+function hexToRgba(hex, alpha) {
+    hex = hex.replace('#', '');
+    if (hex.length === 3) {
+        hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+    }
+    const r = parseInt(hex.substring(0, 2), 16);
+    const g = parseInt(hex.substring(2, 4), 16);
+    const b = parseInt(hex.substring(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function normalizeStr(str) {
+    if (!str) return '';
+    return str.toString().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+// Apply immediately to prevent layout flashes
+aplicarTema();
+document.addEventListener('DOMContentLoaded', aplicarTema);
+

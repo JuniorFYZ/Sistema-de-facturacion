@@ -14,6 +14,7 @@
         <a href="registro.html" class="nav-link">📋 Registro</a>
         <a href="catalogo.html" class="nav-link">🔬 Catálogo</a>
         <a href="reportes.html" class="nav-link">📊 Reportes</a>
+        <a href="gyg.html" class="nav-link">✈️ GyG</a>
         <a href="configuracion.html" class="nav-link active">⚙️ Configuración</a>
     </nav>
 
@@ -49,6 +50,90 @@
                     </div>
                     <div class="form-actions">
                         <button id="guardarConfigBtn" class="btn-primary">Guardar Configuración</button>
+                    </div>
+                </div>
+
+                <!-- CONFIGURACIÓN DE IMPRESIÓN -->
+                <div class="form-card">
+                    <h3 class="form-card-title">🖨️ Configuración de Impresión</h3>
+                    <p class="form-card-desc">Personalice el formato y el tamaño de sus facturas y recibos de abonos.</p>
+                    <div class="form-row">
+                        <div class="input-group" style="flex:1;">
+                            <label for="configFormatoImpresion">Formato de Impresión:</label>
+                            <select id="configFormatoImpresion">
+                                <option value="estandar">🧾 Factura Estándar (Carta / A4)</option>
+                                <option value="termico">📠 Ticket Térmico (Impresora de Rollo)</option>
+                            </select>
+                        </div>
+                        <div class="input-group" id="groupAnchoTermico" style="flex:1; display:none;">
+                            <label for="configAnchoTermico">Ancho de Ticket Térmico:</label>
+                            <select id="configAnchoTermico">
+                                <option value="80mm">80mm (Ancho estándar)</option>
+                                <option value="58mm">58mm (Compacto)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PERSONALIZACIÓN DE TEMA Y COLORES -->
+                <div class="form-card">
+                    <h3 class="form-card-title">🎨 Apariencia y Colores</h3>
+                    <p class="form-card-desc">Personalice los colores de la interfaz. Cambie entre temas predefinidos o use colores personalizados.</p>
+                    <div class="form-row">
+                        <div class="input-group" style="flex:1;">
+                            <label for="configTema">Tema Seleccionado:</label>
+                            <select id="configTema">
+                                <option value="defecto">✨ Azul Clínico (Modo Oscuro Original)</option>
+                                <option value="light">☀️ Claro Clásico (Alta Visibilidad)</option>
+                                <option value="gray">🏥 Gris Quirúrgico</option>
+                                <option value="emerald">🟢 Menta Quirúrgica (Verde)</option>
+                                <option value="purple">🟣 Uva Médica (Morado)</option>
+                                <option value="dark">🌙 Modo Noche Elegante</option>
+                                <option value="personalizado">🎨 Personalizar Colores...</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <!-- Colores personalizados (ocultos por defecto) -->
+                    <div id="coloresPersonalizadosSec" style="display:none; margin-top:18px; border-top:1.5px solid var(--border-color); padding-top:15px;">
+                        <div class="form-row" style="flex-wrap:wrap;">
+                            <div class="input-group" style="flex:1; min-width:130px;">
+                                <label for="colorAcento">Color de Acento (Claves/Active):</label>
+                                <input type="color" id="colorAcento" value="#2563eb">
+                            </div>
+                            <div class="input-group" style="flex:1; min-width:130px;">
+                                <label for="colorAcentoHover">Acento (Pasar Mouse):</label>
+                                <input type="color" id="colorAcentoHover" value="#1d4ed8">
+                            </div>
+                            <div class="input-group" style="flex:1; min-width:130px;">
+                                <label for="colorPrimary">Primario (Botones/Títulos):</label>
+                                <input type="color" id="colorPrimary" value="#0f172a">
+                            </div>
+                        </div>
+                        <div class="form-row" style="flex-wrap:wrap; margin-top:10px;">
+                            <div class="input-group" style="flex:1; min-width:130px;">
+                                <label for="colorTexto">Texto Principal:</label>
+                                <input type="color" id="colorTexto" value="#1e293b">
+                            </div>
+                            <div class="input-group" style="flex:1; min-width:130px;">
+                                <label for="colorBgStart">Fondo de Pantalla (Arriba):</label>
+                                <input type="color" id="colorBgStart" value="#0f172a">
+                            </div>
+                            <div class="input-group" style="flex:1; min-width:130px;">
+                                <label for="colorBgEnd">Fondo de Pantalla (Abajo):</label>
+                                <input type="color" id="colorBgEnd" value="#1e293b">
+                            </div>
+                        </div>
+                        <div class="form-row" style="flex-wrap:wrap; margin-top:10px;">
+                            <div class="input-group" style="flex:1; min-width:130px;">
+                                <label for="colorCard">Fondo de Tarjetas/Secciones:</label>
+                                <input type="color" id="colorCard" value="#ffffff">
+                            </div>
+                            <div class="input-group" style="flex:1; min-width:130px;">
+                                <label for="colorBorder">Color de Bordes:</label>
+                                <input type="color" id="colorBorder" value="#cbd5e1">
+                            </div>
+                        </div>
                     </div>
                 </div>
 

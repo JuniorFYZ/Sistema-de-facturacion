@@ -264,7 +264,7 @@ function renderCatalogo(filtro) {
     );
 
     const filtrados = filtro
-        ? nombres.filter(n => n.toLowerCase().includes(filtro.toLowerCase()))
+        ? nombres.filter(n => normalizeStr(n).includes(normalizeStr(filtro)))
         : nombres;
 
     statsEl.textContent = `${filtrados.length} de ${nombres.length} análisis`;

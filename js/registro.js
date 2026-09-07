@@ -43,15 +43,18 @@ function cargarFacturas() {
 
 // Apply search + pending filter
 function aplicarFiltros() {
-    const q = document.getElementById('buscarFactura').value.toLowerCase().trim();
+    const q = document.getElementById('buscarFactura').value.trim();
     const soloPendientes = document.getElementById('soloRegistroPendientes').checked;
     let lista = allFacturas;
     if (q) {
+        const qNorm = normalizeStr(q);
         lista = lista.filter(f =>
-            (f.numero && f.numero.toLowerCase().includes(q)) ||
-            (f.fecha && f.fecha.includes(q)) ||
-            (f.paciente && f.paciente.toLowerCase().includes(q)) ||
-            (f.cedula && f.cedula.toLowerCase().includes(q))
+            (f.numero && normalizeStr(f.numero).includes(qNorm)) ||
+            (f.fecha && normalizeStr(f.fecha).includes(qNorm)) ||
+            (f.fecha && normalizeStr(formatFecha(f.fecha)).includes(qNorm)) ||
+            (f.paciente && normalizeStr(f.paciente).includes(qNorm)) ||
+            (f.cedula && normalizeStr(f.cedula).includes(qNorm)) ||
+            (f.telefono && normalizeStr(f.telefono).includes(qNorm))
         );
     }
     if (soloPendientes) {
@@ -241,12 +244,14 @@ function buscarFacturas(query) {
         renderFacturas(allFacturas);
         return;
     }
-    const q = query.toLowerCase();
+    const qNorm = normalizeStr(query);
     const filtered = allFacturas.filter(f =>
-        (f.numero && f.numero.toLowerCase().includes(q)) ||
-        (f.fecha && f.fecha.includes(q)) ||
-        (f.paciente && f.paciente.toLowerCase().includes(q)) ||
-        (f.cedula && f.cedula.toLowerCase().includes(q))
+        (f.numero && normalizeStr(f.numero).includes(qNorm)) ||
+        (f.fecha && normalizeStr(f.fecha).includes(qNorm)) ||
+        (f.fecha && normalizeStr(formatFecha(f.fecha)).includes(qNorm)) ||
+        (f.paciente && normalizeStr(f.paciente).includes(qNorm)) ||
+        (f.cedula && normalizeStr(f.cedula).includes(qNorm)) ||
+        (f.telefono && normalizeStr(f.telefono).includes(qNorm))
     );
     renderFacturas(filtered);
 }

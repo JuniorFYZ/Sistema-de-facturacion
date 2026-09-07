@@ -257,10 +257,11 @@ function cargarConfiguracion() {
 // NOTE: verificarClave, showToast, hashText come from utils.js
 
 // State management
-
+// State management
 let invoiceItems = [];
 let editingId = null;
 let editingAbonos = [];
+let selectedCategory = 'todo';
 
 // DOM Elements
 const clearBtn = document.getElementById('clearBtn');
@@ -298,6 +299,7 @@ function init() {
     analysisPanelSearch.addEventListener('input', filterAnalysisPanel);
     clearBtn.addEventListener('click', clearAll);
     printBtn.addEventListener('click', printInvoice);
+    patientName.addEventListener('input', autoCompletarDatosPaciente);
     saveBtn.addEventListener('click', () => {
         if (!validateRequiredFields()) return;
         if (invoiceItems.length === 0) {
@@ -329,6 +331,28 @@ function poblarPacientesDatalist() {
     dl.innerHTML = pacientes.map(p => `<option value="${p.replace(/"/g, '&quot;')}">`).join('');
 }
 
+// Autocomplete patient metadata (age, phone, cedula) from the latest invoice matching the name
+function autoCompletarDatosPaciente() {
+    const nombreSelected = (patientName.value || '').trim();
+    if (!nombreSelected) return;
+
+    const facturas = JSON.parse(localStorage.getItem('facturas') || '[]');
+    const matchingFacturas = facturas
+        .filter(f => (f.paciente || '').trim().toLowerCase() === nombreSelected.toLowerCase())
+        .sort((a, b) => (b.id || 0) - (a.id || 0));
+
+    if (matchingFacturas.length > 0) {
+        const latest = matchingFacturas[0];
+        if (patientCedula && latest.cedula) patientCedula.value = latest.cedula;
+        if (patientTelefono && latest.telefono) patientTelefono.value = latest.telefono;
+        if (patientEdad && latest.edad) patientEdad.value = latest.edad;
+
+        // Clear error style if the patient info is successfully autocompleted
+        if (patientEdad) patientEdad.classList.remove('field-error');
+        if (patientName) patientName.classList.remove('field-error');
+    }
+}
+
 // Generate sequential global invoice number (FAC-XXXX)
 function generateInvoiceNumber() {
     const facturas = JSON.parse(localStorage.getItem('facturas') || '[]');
@@ -346,7 +370,42 @@ function generateInvoiceNumber() {
     return `FAC-${nextNum.toString().padStart(4, '0')}`;
 }
 
-// Render the analysis checkbox panel
+// Pills category filtering
+function filterCategory(category, element) {
+    selectedCategory = category;
+    
+    // Update active class on pills
+    const pills = document.querySelectorAll('.category-pill');
+    pills.forEach(p => p.classList.remove('active'));
+    if (element) {
+        element.classList.add('active');
+    }
+    
+    renderAnalysisPanel();
+}
+
+// Automatic medical test classification
+function detectCategory(name) {
+    const nameLower = name.toLowerCase();
+    if (nameLower.includes('hemograma') || nameLower.includes('hemoglobina') || nameLower.includes('coagula') || nameLower.includes('sangre') || nameLower.includes('plaquetas') || nameLower.includes('falcemia') || nameLower.includes('eritro')) {
+        return 'hematologia';
+    }
+    if (nameLower.includes('orina') || nameLower.includes('uro')) {
+        return 'orina';
+    }
+    if (nameLower.includes('heces') || nameLower.includes('copro') || nameLower.includes('parasito') || nameLower.includes('ameba')) {
+        return 'heces';
+    }
+    if (nameLower.includes('hormona') || nameLower.includes('tsh') || nameLower.includes('t3') || nameLower.includes('t4') || nameLower.includes('insulina') || nameLower.includes('prolactina') || nameLower.includes('estradiol') || nameLower.includes('testosterona') || nameLower.includes('cortisol')) {
+        return 'hormonas';
+    }
+    if (nameLower.includes('glicemia') || nameLower.includes('glucosa') || nameLower.includes('urea') || nameLower.includes('creatinina') || nameLower.includes('colesterol') || nameLower.includes('trigliceridos') || nameLower.includes('acido') || nameLower.includes('calcio') || nameLower.includes('proteina') || nameLower.includes('lipasa') || nameLower.includes('amilasa') || nameLower.includes('bilirrubina')) {
+        return 'quimica';
+    }
+    return 'otros';
+}
+
+// Render the analysis panel as dynamic cards instead of generic checkboxes
 function renderAnalysisPanel() {
     const analysisDatabase = getAnalysisDatabase();
     analysisPanelList.innerHTML = '';
@@ -355,40 +414,74 @@ function renderAnalysisPanel() {
         a.localeCompare(b, 'es', { sensitivity: 'base' })
     );
 
+    let count = 0;
     sortedNames.forEach(name => {
+        const category = detectCategory(name);
+        
+        // Filter by category pill
+        if (selectedCategory !== 'todo' && category !== selectedCategory) {
+            return;
+        }
+
         const price = analysisDatabase[name];
-        const row = document.createElement('label');
-        row.className = 'panel-item';
-        row.dataset.name = name.toLowerCase();
+        const isSelected = invoiceItems.some(item => item.name.toLowerCase() === name.toLowerCase());
 
-        const isChecked = invoiceItems.some(item => item.name.toLowerCase() === name.toLowerCase());
+        const card = document.createElement('div');
+        card.className = `analysis-card ${isSelected ? 'selected' : ''}`;
+        card.dataset.name = name.toLowerCase();
 
-        row.innerHTML = `
-            <input type="checkbox" value="${name}" ${isChecked ? 'checked' : ''}>
-            <span class="panel-item-name">${name}</span>
-            <span class="panel-item-price">RD$ ${price.toLocaleString('es-DO')}</span>
+        const catLabels = {
+            hematologia: 'Hematología',
+            quimica: 'Química',
+            orina: 'Orina',
+            heces: 'Heces',
+            hormonas: 'Hormonas',
+            otros: 'Otros'
+        };
+
+        card.innerHTML = `
+            <div class="analysis-card-header">
+                <span class="analysis-card-name">${name}</span>
+                <span class="analysis-card-price">RD$ ${price.toLocaleString('es-DO')}</span>
+            </div>
+            <div class="analysis-card-footer">
+                <span class="analysis-card-category">${catLabels[category] || 'Otros'}</span>
+                <span class="analysis-card-status">${isSelected ? '✓ Seleccionado' : '+ Añadir'}</span>
+            </div>
         `;
 
-        const checkbox = row.querySelector('input[type="checkbox"]');
-        checkbox.addEventListener('change', (e) => {
-            toggleAnalysis(name, price, e.target.checked);
+        card.addEventListener('click', () => {
+            const nowSelected = !card.classList.contains('selected');
+            toggleAnalysis(name, price, nowSelected);
+            if (nowSelected) {
+                card.classList.add('selected');
+                card.querySelector('.analysis-card-status').textContent = '✓ Seleccionado';
+            } else {
+                card.classList.remove('selected');
+                card.querySelector('.analysis-card-status').textContent = '+ Añadir';
+            }
         });
 
-        analysisPanelList.appendChild(row);
+        analysisPanelList.appendChild(card);
+        count++;
     });
+
+    if (count === 0) {
+        analysisPanelList.innerHTML = `<div style="grid-column: 1 / -1; text-align: center; color: #999; padding: 40px 20px; font-size: 0.9em; font-weight: 500;">No se encontraron análisis en esta categoría.</div>`;
+    }
 }
 
 // Filter analysis panel by search
 function filterAnalysisPanel() {
-    const searchTerm = analysisPanelSearch.value.toLowerCase();
-    const items = analysisPanelList.querySelectorAll('.panel-item');
+    const searchTerm = normalizeStr(analysisPanelSearch.value);
+    const cards = analysisPanelList.querySelectorAll('.analysis-card');
 
-    items.forEach(item => {
-        const name = item.dataset.name;
-        if (name.includes(searchTerm)) {
-            item.style.display = '';
+    cards.forEach(card => {
+        const name = card.querySelector('.analysis-card-name').textContent;
+        if (normalizeStr(name).includes(searchTerm)) {
+            card.style.display = '';
         } else {
-            item.style.display = 'none';
+            card.style.display = 'none';
         }
     });
 }
@@ -396,23 +489,28 @@ function filterAnalysisPanel() {
 // Toggle analysis in/out of the invoice
 function toggleAnalysis(name, price, checked) {
     if (checked) {
-        // Add if not already present
         if (!invoiceItems.some(item => item.name.toLowerCase() === name.toLowerCase())) {
             invoiceItems.push({ name: name, price: price });
         }
     } else {
-        // Remove
         invoiceItems = invoiceItems.filter(item => item.name.toLowerCase() !== name.toLowerCase());
     }
     updateTable();
 }
 
-// Sync checkboxes in the panel with current invoiceItems
+// Sync card elements with current invoiceItems
 function syncCheckboxes() {
-    const checkboxes = analysisPanelList.querySelectorAll('input[type="checkbox"]');
-    checkboxes.forEach(cb => {
-        const isInInvoice = invoiceItems.some(item => item.name.toLowerCase() === cb.value.toLowerCase());
-        cb.checked = isInInvoice;
+    const cards = analysisPanelList.querySelectorAll('.analysis-card');
+    cards.forEach(card => {
+        const name = card.querySelector('.analysis-card-name').textContent;
+        const isSelected = invoiceItems.some(item => item.name.toLowerCase() === name.toLowerCase());
+        if (isSelected) {
+            card.classList.add('selected');
+            card.querySelector('.analysis-card-status').textContent = '✓ Seleccionado';
+        } else {
+            card.classList.remove('selected');
+            card.querySelector('.analysis-card-status').textContent = '+ Añadir';
+        }
     });
 }
 
@@ -553,6 +651,9 @@ function printInvoice() {
     guardarFactura();
 
     const config   = JSON.parse(localStorage.getItem('configuracion') || '{}');
+    const formato  = config.formatoImpresion || 'estandar';
+    const anchoTermico = config.anchoTermico || '80mm';
+
     const nombre   = (patientName ? patientName.value : '') || 'Sin nombre';
     const cedula   = (document.getElementById('patientCedula')  ? document.getElementById('patientCedula').value  : '') || '';
     const telefono = (document.getElementById('patientTelefono') ? document.getElementById('patientTelefono').value : '') || '';
@@ -564,88 +665,171 @@ function printInvoice() {
     const pendiente = Math.max(0, totalFin - pagado);
     const notas    = (document.getElementById('invoiceNotes') ? document.getElementById('invoiceNotes').value : '').trim();
 
-    // --- Header right: corporate contact ---
-    let headerRight = '';
-    if (config.rnc)       headerRight += `<div><strong>RNC:</strong> ${config.rnc}</div>`;
-    if (config.telefono)  headerRight += `<div><strong>Tel:</strong> ${config.telefono}</div>`;
-    if (config.direccion) headerRight += `<div>${config.direccion}</div>`;
-    if (config.piePagina) headerRight += `<div style="margin-top:2px;font-style:italic;">${config.piePagina}</div>`;
+    let html = '';
 
-    // --- Patient left column ---
-    let patientRows = `<span class="pf-label">Factura a</span>
-        <span class="pf-patient-name">${nombre}</span>`;
-    if (cedula)   patientRows += `<br><span style="color:#555;">Cedula: ${cedula}</span>`;
-    if (telefono) patientRows += `<br><span style="color:#555;">Tel: ${telefono}</span>`;
+    if (formato === 'termico') {
+        html = `
+        <div class="ticket-print-container ${anchoTermico === '58mm' ? '58mm' : '80mm'}">
+            <div class="ticket-header">
+                <h2>LABORATORIO CLINICO LIC. MARIS POLANCO</h2>
+                ${config.rnc ? `<p>RNC: ${config.rnc}</p>` : ''}
+                ${config.telefono ? `<p>Tel: ${config.telefono}</p>` : ''}
+                ${config.direccion ? `<p>${config.direccion}</p>` : ''}
+            </div>
+            <div class="ticket-divider">--------------------------------</div>
+            <div class="ticket-meta">
+                <p><strong>Factura:</strong> ${numFac}</p>
+                <p><strong>Fecha:</strong> ${fecha}</p>
+                <p><strong>Paciente:</strong> ${nombre}</p>
+                ${edad ? `<p><strong>Edad:</strong> ${edad}</p>` : ''}
+                ${cedula ? `<p><strong>Cédula:</strong> ${cedula}</p>` : ''}
+                ${telefono ? `<p><strong>Tel:</strong> ${telefono}</p>` : ''}
+            </div>
+            <div class="ticket-divider">--------------------------------</div>
+            <table class="ticket-table">
+                <thead>
+                    <tr>
+                        <th>ANÁLISIS</th>
+                        <th class="right">PRECIO</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${invoiceItems.map(item => `
+                        <tr>
+                            <td>${item.name}</td>
+                            <td class="right">RD$ ${item.price.toLocaleString('es-DO')}</td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+            <div class="ticket-divider">--------------------------------</div>
+            <div class="ticket-totals">
+                <div class="ticket-total-row"><span>Subtotal:</span><span>RD$ ${invoiceItems.reduce((s,i)=>s+i.price,0).toLocaleString('es-DO')}</span></div>
+                <div class="ticket-total-row bold"><span>TOTAL (RD$):</span><span>RD$ ${totalFin.toLocaleString('es-DO')}</span></div>
+                <div class="ticket-total-row"><span>Total Abonado:</span><span>RD$ ${pagado.toLocaleString('es-DO')}</span></div>
+                ${pendiente > 0 ? `<div class="ticket-total-row bold pendiente"><span>Saldo Pendiente:</span><span>RD$ ${pendiente.toLocaleString('es-DO')}</span></div>` : ''}
+            </div>
+            ${notas ? `
+                <div class="ticket-divider">--------------------------------</div>
+                <div class="ticket-notes">
+                    <strong>Observaciones:</strong>
+                    <p>${notas}</p>
+                </div>
+            ` : ''}
+            <div class="ticket-divider">--------------------------------</div>
+            <div class="ticket-footer">
+                Gracias por su preferencia${config.piePagina ? ' — ' + config.piePagina : ''}
+            </div>
+        </div>`;
+    } else {
+        // --- Header right: corporate contact ---
+        let headerRight = '';
+        if (config.rnc)       headerRight += `<div><strong>RNC:</strong> ${config.rnc}</div>`;
+        if (config.telefono)  headerRight += `<div><strong>Tel:</strong> ${config.telefono}</div>`;
+        if (config.direccion) headerRight += `<div>${config.direccion}</div>`;
+        if (config.piePagina) headerRight += `<div style="margin-top:2px;font-style:italic;">${config.piePagina}</div>`;
 
-    // --- Invoice meta right column ---
-    const metaRows = `
-        <tr><td>Factura:</td><td>${numFac}</td></tr>
-        <tr><td>Fecha:</td><td>${fecha}</td></tr>
-        ${pagado >= totalFin && totalFin > 0 ? '<tr><td>Estado:</td><td style="color:green;font-weight:bold;">PAGADO</td></tr>' : ''}`;
+        // --- Patient left column ---
+        let patientRows = `<span class="pf-label">Datos del Paciente</span>
+            <span class="pf-patient-name" style="font-size:13pt; font-weight:bold; color:var(--primary-color, #0f172a); display:block; margin-bottom:6px;">${nombre}</span>
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px 12px; font-size:8.5pt; color:#475569;">
+                ${cedula ? `<div><strong>Cédula:</strong> ${cedula}</div>` : ''}
+                ${telefono ? `<div><strong>Teléfono:</strong> ${telefono}</div>` : ''}
+                ${edad ? `<div><strong>Edad:</strong> ${edad}</div>` : ''}
+            </div>`;
 
-    // --- Items ---
-    const itemsRows = invoiceItems.map((item, i) => `
-        <tr>
-            <td class="num">${i + 1}</td>
-            <td>${item.name}</td>
-            <td class="right">RD$ ${item.price.toLocaleString('es-DO')}</td>
-        </tr>`).join('');
+        // --- Payment Status Badge ---
+        const estadoBadge = pagado >= totalFin && totalFin > 0 
+            ? '<span style="background:#d4edda; color:#155724; border:1px solid #c3e6cb; padding:2px 8px; border-radius:10px; font-size:8pt; font-weight:700; display:inline-block; -webkit-print-color-adjust: exact; print-color-adjust: exact;">✅ PAGADO</span>' 
+            : '<span style="background:#fff3cd; color:#856404; border:1px solid #ffeeba; padding:2px 8px; border-radius:10px; font-size:8pt; font-weight:700; display:inline-block; -webkit-print-color-adjust: exact; print-color-adjust: exact;">⏳ CON BALANCE</span>';
 
-    // --- Totals ---
-    let totalsHtml = `
-        <div class="pf-totals-row"><span>Subtotal</span><span>RD$ ${invoiceItems.reduce((s,i)=>s+i.price,0).toLocaleString('es-DO')}</span></div>
-        <div class="pf-totals-row total-final"><span>TOTAL (RD$)</span><span>RD$ ${totalFin.toLocaleString('es-DO')}</span></div>
-        <div class="pf-totals-row"><span>Monto Pagado</span><span>RD$ ${pagado.toLocaleString('es-DO')}</span></div>`;
-    if (pendiente > 0) {
-        totalsHtml += `<div class="pf-totals-row pendiente"><span>Saldo Pendiente</span><span>RD$ ${pendiente.toLocaleString('es-DO')}</span></div>`;
+        // --- Invoice meta right column ---
+        const metaRows = `
+            <tr><td>Factura:</td><td><strong>${numFac}</strong></td></tr>
+            <tr><td>Fecha:</td><td>${fecha}</td></tr>
+            <tr><td>Estado:</td><td>${estadoBadge}</td></tr>`;
+
+        // --- Items ---
+        const itemsRows = invoiceItems.map((item, i) => `
+            <tr>
+                <td class="num">${i + 1}</td>
+                <td>${item.name}</td>
+                <td class="right">RD$ ${item.price.toLocaleString('es-DO')}</td>
+            </tr>`).join('');
+
+        // --- Totals ---
+        let totalsHtml = `
+            <div class="pf-totals-row"><span>Subtotal</span><span>RD$ ${invoiceItems.reduce((s,i)=>s+i.price,0).toLocaleString('es-DO')}</span></div>
+            <div class="pf-totals-row total-final"><span>TOTAL (RD$)</span><span>RD$ ${totalFin.toLocaleString('es-DO')}</span></div>
+            <div class="pf-totals-row"><span>Monto Pagado</span><span>RD$ ${pagado.toLocaleString('es-DO')}</span></div>`;
+        if (pendiente > 0) {
+            totalsHtml += `<div class="pf-totals-row pendiente"><span>Saldo Pendiente</span><span>RD$ ${pendiente.toLocaleString('es-DO')}</span></div>`;
+        }
+
+        // --- Notes ---
+        const notasHtml = notas ? `
+            <div class="pf-notes">
+                <strong>Observaciones</strong>
+                ${notas}
+            </div>` : '';
+
+        // --- Assemble ---
+        html = `
+        <div class="pf-page">
+            <div class="pf-header">
+                <div class="pf-header-left">
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <span style="font-size:24pt; line-height:1; color:#38bdf8;">🩺</span>
+                        <div>
+                            <h1 style="font-size:15pt; font-weight:800; margin:0; text-transform:uppercase; letter-spacing:0.5px; color:#ffffff !important;">Laboratorio Clínico</h1>
+                            <p style="font-size:9pt; color:#38bdf8 !important; margin:0; font-weight:600; text-transform:uppercase; letter-spacing:1px;">Lic. Maris Polanco</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="pf-header-right">${headerRight || '&nbsp;'}</div>
+            </div>
+
+            <div class="pf-meta">
+                <div class="pf-meta-patient">${patientRows}</div>
+                <div class="pf-meta-invoice">
+                    <table>${metaRows}</table>
+                </div>
+            </div>
+
+            <table class="pf-table">
+                <thead>
+                    <tr>
+                        <th style="width:24px;">No.</th>
+                        <th>Análisis</th>
+                        <th class="right">Precio (RD$)</th>
+                    </tr>
+                </thead>
+                <tbody>${itemsRows}</tbody>
+            </table>
+
+            <div class="pf-totals">
+                <div class="pf-totals-inner">${totalsHtml}</div>
+            </div>
+
+            ${notasHtml}
+
+            <!-- Signature & Stamp Section -->
+            <div class="pf-signatures" style="display:flex; justify-content:space-between; margin-top:45px; padding:0 10px; page-break-inside:avoid;">
+                <div class="pf-signature-box" style="width:200px; text-align:center;">
+                    <div style="border-top:1px solid #94a3b8; margin-top:40px; padding-top:5px; font-size:8.5pt; color:#475569;">
+                        <strong>Firma Autorizada</strong>
+                    </div>
+                </div>
+                <div class="pf-stamp-box" style="width:110px; height:70px; border:2px dashed #cbd5e1; border-radius:6px; display:flex; align-items:center; justify-content:center; font-size:7.5pt; color:#94a3b8; text-transform:uppercase; letter-spacing:1px; font-weight:bold;">
+                    Sello / Stamp
+                </div>
+            </div>
+
+            <div class="pf-footer">
+                Gracias por su preferencia${config.piePagina ? ' — ' + config.piePagina : ''}
+            </div>
+        </div>`;
     }
-
-    // --- Notes ---
-    const notasHtml = notas ? `
-        <div class="pf-notes">
-            <strong>Observaciones</strong>
-            ${notas}
-        </div>` : '';
-
-    // --- Assemble ---
-    const html = `
-    <div class="pf-page">
-        <div class="pf-header">
-            <div class="pf-header-left">
-                <h1>Laboratorio Clinico Lic. Maris Polanco</h1>
-                <p>Laboratorio Clinico</p>
-            </div>
-            <div class="pf-header-right">${headerRight || '&nbsp;'}</div>
-        </div>
-
-        <div class="pf-meta">
-            <div class="pf-meta-patient">${patientRows}</div>
-            <div class="pf-meta-invoice">
-                <table>${metaRows}</table>
-            </div>
-        </div>
-
-        <table class="pf-table">
-            <thead>
-                <tr>
-                    <th style="width:24px;">No.</th>
-                    <th>Analisis</th>
-                    <th class="right">Precio (RD$)</th>
-                </tr>
-            </thead>
-            <tbody>${itemsRows}</tbody>
-        </table>
-
-        <div class="pf-totals">
-            <div class="pf-totals-inner">${totalsHtml}</div>
-        </div>
-
-        ${notasHtml}
-
-        <div class="pf-footer">
-            Gracias por su preferencia${config.piePagina ? ' — ' + config.piePagina : ''}
-        </div>
-    </div>`;
 
     const reciboAbonoDiv = document.getElementById('reciboAbonoPrint');
     if (reciboAbonoDiv) reciboAbonoDiv.innerHTML = ''; // Clear abono so it doesn't print
@@ -653,10 +837,24 @@ function printInvoice() {
     const printDiv = document.getElementById('printFactura');
     printDiv.innerHTML = html;
     
+    // Inject dynamic @page print margin configurations to avoid header/footer garbage and default margins
+    const style = document.createElement('style');
+    style.id = 'dynamic-print-style';
+    if (formato === 'termico') {
+        document.body.classList.add('printing-ticket');
+        style.textContent = `@page { margin: 0; size: auto; }`;
+    } else {
+        document.body.classList.add('printing-standard');
+        style.textContent = `@page { margin: 12mm; size: portrait; }`;
+    }
+    document.head.appendChild(style);
+
     document.body.classList.add('printing-factura');
     setTimeout(() => {
         window.print();
-        document.body.classList.remove('printing-factura');
+        document.body.classList.remove('printing-factura', 'printing-ticket', 'printing-standard');
+        const dStyle = document.getElementById('dynamic-print-style');
+        if (dStyle) dStyle.remove();
     }, 100);
 }
 
@@ -977,6 +1175,8 @@ function imprimirReciboAbono() {
     const totalFin = getEffectiveTotal();
     const totalPagado = editingAbonos.reduce((s, a) => s + a.monto, 0);
     const pendiente = Math.max(0, totalFin - totalPagado);
+    const formato = config.formatoImpresion || 'estandar';
+    const anchoTermico = config.anchoTermico || '80mm';
 
     const printFacturaDiv = document.getElementById('printFactura');
     if (printFacturaDiv) printFacturaDiv.innerHTML = ''; // Clear main so it doesn't print
@@ -984,31 +1184,157 @@ function imprimirReciboAbono() {
     const recibo = document.getElementById('reciboAbonoPrint');
     if (!recibo) return;
     
-    recibo.innerHTML = `
-        <div class="recibo-print-container">
-            <h2 style="text-align:center; margin:0 0 4px 0;">LABORATORIO CLINICO LIC. MARIS POLANCO</h2>
-            ${config.direccion ? `<p style="text-align:center;font-size:0.85em;margin:2px 0;">${config.direccion}</p>` : ''}
-            ${config.telefono ? `<p style="text-align:center;font-size:0.85em;margin:2px 0;">${config.telefono}</p>` : ''}
-            <hr style="margin:10px 0;">
-            <h3 style="text-align:center;margin:4px 0;">RECIBO DE ABONO</h3>
-            <hr style="margin:10px 0;">
-            <table style="width:100%;border-collapse:collapse;font-size:0.95em;">
-                <tr><td style="padding:3px 0;"><strong>Paciente:</strong></td><td>${paciente}</td></tr>
-                <tr><td style="padding:3px 0;"><strong>Factura:</strong></td><td>${facturaNum}</td></tr>
-                <tr><td style="padding:3px 0;"><strong>Fecha Abono:</strong></td><td>${abono.fecha}</td></tr>
-                <tr><td style="padding:3px 0;"><strong>Monto Abonado:</strong></td><td><strong>RD$ ${abono.monto.toLocaleString('es-DO')}</strong></td></tr>
-                <tr><td style="padding:3px 0;"><strong>Total Factura:</strong></td><td>RD$ ${totalFin.toLocaleString('es-DO')}</td></tr>
-                <tr><td style="padding:3px 0;"><strong>Saldo Pendiente:</strong></td><td style="color:${pendiente>0?'#c0392b':'#27ae60'};font-weight:bold;">RD$ ${pendiente.toLocaleString('es-DO')}</td></tr>
-                ${abono.nota ? `<tr><td style="padding:3px 0;"><strong>Nota:</strong></td><td>${abono.nota}</td></tr>` : ''}
-            </table>
-            <hr style="margin:14px 0;">
-            <p style="text-align:center;font-size:0.8em;color:#555;">Este documento es un comprobante de pago parcial.</p>
+    let html = '';
+
+    if (formato === 'termico') {
+        html = `
+        <div class="ticket-print-container ${anchoTermico === '58mm' ? '58mm' : '80mm'}">
+            <div class="ticket-header">
+                <h2>LABORATORIO CLINICO LIC. MARIS POLANCO</h2>
+                ${config.rnc ? `<p>RNC: ${config.rnc}</p>` : ''}
+                ${config.telefono ? `<p>Tel: ${config.telefono}</p>` : ''}
+                ${config.direccion ? `<p>${config.direccion}</p>` : ''}
+            </div>
+            <div class="ticket-divider">--------------------------------</div>
+            <div class="ticket-meta">
+                <p><strong>RECIBO DE ABONO</strong></p>
+                <p><strong>Factura:</strong> ${facturaNum}</p>
+                <p><strong>Fecha Abono:</strong> ${abono.fecha}</p>
+                <p><strong>Paciente:</strong> ${paciente}</p>
+            </div>
+            <div class="ticket-divider">--------------------------------</div>
+            <div class="ticket-totals">
+                <div class="ticket-total-row bold"><span>MONTO ABONADO:</span><span>RD$ ${abono.monto.toLocaleString('es-DO')}</span></div>
+                <div class="ticket-total-row"><span>Total Factura:</span><span>RD$ ${totalFin.toLocaleString('es-DO')}</span></div>
+                <div class="ticket-total-row"><span>Total Abonado:</span><span>RD$ ${totalPagado.toLocaleString('es-DO')}</span></div>
+                ${pendiente > 0 ? `<div class="ticket-total-row bold pendiente"><span>Saldo Pendiente:</span><span>RD$ ${pendiente.toLocaleString('es-DO')}</span></div>` : `<div class="ticket-total-row bold pagado"><span>ESTADO:</span><span>PAGADO</span></div>`}
+            </div>
+            ${abono.nota ? `
+                <div class="ticket-divider">--------------------------------</div>
+                <div class="ticket-notes">
+                    <strong>Nota:</strong>
+                    <p>${abono.nota}</p>
+                </div>
+            ` : ''}
+            <div class="ticket-divider">--------------------------------</div>
+            <div class="ticket-footer">
+                Comprobante de Pago Parcial${config.piePagina ? ' — ' + config.piePagina : ''}
+            </div>
         </div>`;
+    } else {
+        // --- Header right: corporate contact ---
+        let headerRight = '';
+        if (config.rnc)       headerRight += `<div><strong>RNC:</strong> ${config.rnc}</div>`;
+        if (config.telefono)  headerRight += `<div><strong>Tel:</strong> ${config.telefono}</div>`;
+        if (config.direccion) headerRight += `<div>${config.direccion}</div>`;
+        if (config.piePagina) headerRight += `<div style="margin-top:2px;font-style:italic;">${config.piePagina}</div>`;
+
+        // --- Patient left column ---
+        let patientRows = `<span class="pf-label">Abono de</span>
+            <span class="pf-patient-name" style="font-size:13pt; font-weight:bold; color:var(--primary-color, #0f172a); display:block; margin-bottom:6px;">${paciente}</span>
+            <div style="font-size:8.5pt; color:#475569;">
+                <div>Comprobante de cobro parcial de análisis clínicos.</div>
+            </div>`;
+
+        // --- Payment Status Badge ---
+        const estadoBadge = pendiente <= 0 
+            ? '<span style="background:#d4edda; color:#155724; border:1px solid #c3e6cb; padding:2px 8px; border-radius:10px; font-size:8pt; font-weight:700; display:inline-block; -webkit-print-color-adjust: exact; print-color-adjust: exact;">✅ PAGADO</span>' 
+            : '<span style="background:#fff3cd; color:#856404; border:1px solid #ffeeba; padding:2px 8px; border-radius:10px; font-size:8pt; font-weight:700; display:inline-block; -webkit-print-color-adjust: exact; print-color-adjust: exact;">⏳ CON BALANCE</span>';
+
+        // --- Invoice meta right column ---
+        const metaRows = `
+            <tr><td>Factura:</td><td><strong>${facturaNum}</strong></td></tr>
+            <tr><td>Fecha Abono:</td><td>${abono.fecha}</td></tr>
+            <tr><td>Estado:</td><td>${estadoBadge}</td></tr>`;
+
+        html = `
+        <div class="pf-page">
+            <div class="pf-header">
+                <div class="pf-header-left">
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <span style="font-size:24pt; line-height:1; color:#38bdf8;">🩺</span>
+                        <div>
+                            <h1 style="font-size:15pt; font-weight:800; margin:0; text-transform:uppercase; letter-spacing:0.5px; color:#ffffff !important;">Laboratorio Clínico</h1>
+                            <p style="font-size:9pt; color:#38bdf8 !important; margin:0; font-weight:600; text-transform:uppercase; letter-spacing:1px;">Lic. Maris Polanco</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="pf-header-right">${headerRight || '&nbsp;'}</div>
+            </div>
+
+            <div class="pf-meta">
+                <div class="pf-meta-patient">${patientRows}</div>
+                <div class="pf-meta-invoice">
+                    <table>${metaRows}</table>
+                </div>
+            </div>
+
+            <div style="margin: 20px 0; border: 1px solid var(--border-color, #cbd5e1); border-radius: 8px; padding: 20px; background: var(--well-bg, #f8fafc); -webkit-print-color-adjust: exact; print-color-adjust: exact;">
+                <h3 style="margin-top:0; border-bottom:1.5px solid var(--accent-color, #2563eb); padding-bottom:8px; text-transform:uppercase; font-size:10pt; color:var(--primary-color, #0f172a);">Detalle del Pago</h3>
+                <table style="width:100%; border-collapse:collapse; font-size:10pt; line-height:2; color:var(--text-primary, #1e293b);">
+                    <tr>
+                        <td><strong>Monto Abonado en esta fecha:</strong></td>
+                        <td style="text-align:right; font-size:12pt; font-weight:bold; color:var(--accent-color, #2563eb);">RD$ ${abono.monto.toLocaleString('es-DO')}</td>
+                    </tr>
+                    <tr>
+                        <td>Total General Factura:</td>
+                        <td style="text-align:right;">RD$ ${totalFin.toLocaleString('es-DO')}</td>
+                    </tr>
+                    <tr>
+                        <td>Total Acumulado Abonado:</td>
+                        <td style="text-align:right;">RD$ ${totalPagado.toLocaleString('es-DO')}</td>
+                    </tr>
+                    <tr style="border-top:1.5px solid var(--border-color, #cbd5e1); font-weight:bold; font-size:11pt;">
+                        <td>Saldo Restante Pendiente:</td>
+                        <td style="text-align:right; color:${pendiente > 0 ? '#ef4444' : '#10b981'};">RD$ ${pendiente.toLocaleString('es-DO')}</td>
+                    </tr>
+                </table>
+            </div>
+
+            ${abono.nota ? `
+            <div class="pf-notes">
+                <strong>Observaciones del Abono</strong>
+                ${abono.nota}
+            </div>` : ''}
+
+            <!-- Signature & Stamp Section -->
+            <div class="pf-signatures" style="display:flex; justify-content:space-between; margin-top:45px; padding:0 10px; page-break-inside:avoid;">
+                <div class="pf-signature-box" style="width:200px; text-align:center;">
+                    <div style="border-top:1px solid #94a3b8; margin-top:40px; padding-top:5px; font-size:8.5pt; color:#475569;">
+                        <strong>Firma Autorizada</strong>
+                    </div>
+                </div>
+                <div class="pf-stamp-box" style="width:110px; height:70px; border:2px dashed #cbd5e1; border-radius:6px; display:flex; align-items:center; justify-content:center; font-size:7.5pt; color:#94a3b8; text-transform:uppercase; letter-spacing:1px; font-weight:bold;">
+                    Sello / Stamp
+                </div>
+            </div>
+
+            <div class="pf-footer">
+                Este documento es un comprobante oficial de pago parcial. Gracias por su preferencia.
+            </div>
+        </div>`;
+    }
+
+    recibo.innerHTML = html;
+
+    // Inject dynamic @page print margin configurations to avoid header/footer garbage and default margins
+    const style = document.createElement('style');
+    style.id = 'dynamic-print-style';
+    if (formato === 'termico') {
+        document.body.classList.add('printing-ticket');
+        style.textContent = `@page { margin: 0; size: auto; }`;
+    } else {
+        document.body.classList.add('printing-standard');
+        style.textContent = `@page { margin: 12mm; size: portrait; }`;
+    }
+    document.head.appendChild(style);
 
     document.body.classList.add('printing-factura');
     setTimeout(() => {
         window.print();
-        document.body.classList.remove('printing-factura');
+        document.body.classList.remove('printing-factura', 'printing-ticket', 'printing-standard');
+        const dStyle = document.getElementById('dynamic-print-style');
+        if (dStyle) dStyle.remove();
     }, 100);
 }
 

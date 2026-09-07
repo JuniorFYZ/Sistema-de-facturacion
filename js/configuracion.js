@@ -1,6 +1,17 @@
 // Configuration page logic
 // NOTE: verificarClave, showToast, hashText come from utils.js
 
+function safeParseLocalStorage(key, fallback) {
+    const item = localStorage.getItem(key);
+    if (!item) return fallback;
+    try {
+        return JSON.parse(item);
+    } catch (e) {
+        console.error(`Error al parsear la clave de localStorage "${key}":`, e);
+        return fallback;
+    }
+}
+
 function initConfiguracion() {
     cargarConfigActual();
     actualizarEstadoClave();
@@ -13,11 +24,44 @@ function initConfiguracion() {
 }
 
 function cargarConfigActual() {
-    const config = JSON.parse(localStorage.getItem('configuracion') || '{}');
+    const config = safeParseLocalStorage('configuracion', {});
     document.getElementById('configRNC').value = config.rnc || '';
     document.getElementById('configTelefono').value = config.telefono || '';
     document.getElementById('configDireccion').value = config.direccion || '';
     document.getElementById('configPiePagina').value = config.piePagina || '';
+
+    // Configuración de Impresión
+    const formatSelect = document.getElementById('configFormatoImpresion');
+    const anchoSelect = document.getElementById('configAnchoTermico');
+    const anchoGroup = document.getElementById('groupAnchoTermico');
+
+    formatSelect.value = config.formatoImpresion || 'estandar';
+    anchoSelect.value = config.anchoTermico || '80mm';
+
+    anchoGroup.style.display = formatSelect.value === 'termico' ? 'block' : 'none';
+    formatSelect.addEventListener('change', function() {
+        anchoGroup.style.display = this.value === 'termico' ? 'block' : 'none';
+    });
+
+    // Configuración de Temas
+    const temaSelect = document.getElementById('configTema');
+    const coloresSec = document.getElementById('coloresPersonalizadosSec');
+
+    temaSelect.value = config.tema || 'defecto';
+    coloresSec.style.display = temaSelect.value === 'personalizado' ? 'block' : 'none';
+    temaSelect.addEventListener('change', function() {
+        coloresSec.style.display = this.value === 'personalizado' ? 'block' : 'none';
+    });
+
+    const cp = config.coloresPersonalizados || {};
+    document.getElementById('colorAcento').value = cp.accent || '#2563eb';
+    document.getElementById('colorAcentoHover').value = cp.accentHover || '#1d4ed8';
+    document.getElementById('colorPrimary').value = cp.primary || '#0f172a';
+    document.getElementById('colorTexto').value = cp.textPrimary || '#1e293b';
+    document.getElementById('colorBgStart').value = cp.bgGradientStart || '#0f172a';
+    document.getElementById('colorBgEnd').value = cp.bgGradientEnd || '#1e293b';
+    document.getElementById('colorCard').value = cp.cardBg || '#ffffff';
+    document.getElementById('colorBorder').value = cp.borderColor || '#cbd5e1';
 }
 
 function guardarConfiguracion() {
@@ -25,9 +69,25 @@ function guardarConfiguracion() {
         rnc: document.getElementById('configRNC').value.trim(),
         telefono: document.getElementById('configTelefono').value.trim(),
         direccion: document.getElementById('configDireccion').value.trim(),
-        piePagina: document.getElementById('configPiePagina').value.trim()
+        piePagina: document.getElementById('configPiePagina').value.trim(),
+        formatoImpresion: document.getElementById('configFormatoImpresion').value,
+        anchoTermico: document.getElementById('configAnchoTermico').value,
+        tema: document.getElementById('configTema').value,
+        coloresPersonalizados: {
+            accent: document.getElementById('colorAcento').value,
+            accentHover: document.getElementById('colorAcentoHover').value,
+            primary: document.getElementById('colorPrimary').value,
+            textPrimary: document.getElementById('colorTexto').value,
+            bgGradientStart: document.getElementById('colorBgStart').value,
+            bgGradientEnd: document.getElementById('colorBgEnd').value,
+            cardBg: document.getElementById('colorCard').value,
+            borderColor: document.getElementById('colorBorder').value
+        }
     };
     localStorage.setItem('configuracion', JSON.stringify(config));
+    if (typeof aplicarTema === 'function') {
+        aplicarTema();
+    }
     showToast('Configuración guardada exitosamente');
 }
 
@@ -88,28 +148,36 @@ async function quitarClave() {
 }
 
 function exportarDatos() {
-    const data = {
-        version: '1.0',
-        exportDate: new Date().toISOString(),
-        facturas: JSON.parse(localStorage.getItem('facturas') || '[]'),
-        catalogo: JSON.parse(localStorage.getItem('catalogo') || '{}'),
-        configuracion: JSON.parse(localStorage.getItem('configuracion') || '{}'),
-        entregas: JSON.parse(localStorage.getItem('entregas') || '{}'),
-        pacientes: JSON.parse(localStorage.getItem('pacientes') || '[]')
-    };
+    try {
+        const data = {
+            version: '1.0',
+            exportDate: new Date().toISOString(),
+            facturas: safeParseLocalStorage('facturas', []),
+            catalogo: safeParseLocalStorage('catalogo', {}),
+            configuracion: safeParseLocalStorage('configuracion', {}),
+            entregas: safeParseLocalStorage('entregas', {}),
+            pacientes: safeParseLocalStorage('pacientes', []),
+            gastos: safeParseLocalStorage('gastos', []),
+            registroCaja: safeParseLocalStorage('registroCaja', []),
+            gyg_catalogo: safeParseLocalStorage('gyg_catalogo', []),
+            gyg_envios: safeParseLocalStorage('gyg_envios', [])
+        };
 
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    const today = new Date().toISOString().split('T')[0];
-    a.href = url;
-    a.download = `backup_laboratorio_${today}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const today = new Date().toISOString().split('T')[0];
+        a.href = url;
+        a.download = `backup_laboratorio_${today}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
 
-    document.getElementById('backupStatus').textContent = `✅ Datos exportados: ${today}`;
-    document.getElementById('backupStatus').style.color = '#27ae60';
-    showToast('Datos exportados correctamente');
+        document.getElementById('backupStatus').textContent = `✅ Datos exportados: ${today}`;
+        document.getElementById('backupStatus').style.color = '#27ae60';
+        showToast('Datos exportados correctamente');
+    } catch (err) {
+        showToast('Error al exportar datos: ' + err.message, 'error');
+    }
 }
 
 function importarDatos(e) {
@@ -121,14 +189,28 @@ function importarDatos(e) {
         try {
             const data = JSON.parse(event.target.result);
 
-            if (!data.facturas && !data.catalogo && !data.configuracion) {
+            if (!data.facturas && !data.catalogo && !data.configuracion && !data.gastos && !data.registroCaja) {
                 showToast('Archivo no válido: no contiene datos reconocidos', 'error');
                 return;
             }
 
+            // Contar abonos dentro de las facturas para mostrarlos
+            let totalAbonos = 0;
+            if (data.facturas && Array.isArray(data.facturas)) {
+                data.facturas.forEach(f => {
+                    if (f.abonos && Array.isArray(f.abonos)) {
+                        totalAbonos += f.abonos.length;
+                    }
+                });
+            }
+
             const msg = `Se van a importar:\n` +
-                `• ${(data.facturas || []).length} facturas\n` +
+                `• ${(data.facturas || []).length} facturas (incluye ${totalAbonos} abonos)\n` +
                 `• ${Object.keys(data.catalogo || {}).length} análisis en catálogo\n` +
+                `• ${(data.gyg_catalogo || []).length} análisis en catálogo GyG\n` +
+                `• ${(data.gyg_envios || []).length} envíos a Santiago (GyG)\n` +
+                `• ${(data.gastos || []).length} gastos\n` +
+                `• ${(data.registroCaja || []).length} registros de caja\n` +
                 `• Configuración corporativa\n\n` +
                 `⚠️ Esto REEMPLAZARÁ todos los datos actuales. ¿Continuar?`;
 
@@ -139,6 +221,10 @@ function importarDatos(e) {
             if (data.configuracion) localStorage.setItem('configuracion', JSON.stringify(data.configuracion));
             if (data.entregas) localStorage.setItem('entregas', JSON.stringify(data.entregas));
             if (data.pacientes) localStorage.setItem('pacientes', JSON.stringify(data.pacientes));
+            if (data.gastos) localStorage.setItem('gastos', JSON.stringify(data.gastos));
+            if (data.registroCaja) localStorage.setItem('registroCaja', JSON.stringify(data.registroCaja));
+            if (data.gyg_catalogo) localStorage.setItem('gyg_catalogo', JSON.stringify(data.gyg_catalogo));
+            if (data.gyg_envios) localStorage.setItem('gyg_envios', JSON.stringify(data.gyg_envios));
 
             cargarConfigActual();
             document.getElementById('backupStatus').textContent = '✅ Datos importados exitosamente';
